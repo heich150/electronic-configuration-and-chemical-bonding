@@ -1,1 +1,1 @@
-# Electronic-configuration-and-chemical-bonding
+# electronic-configuration-and-chemical-bonding
