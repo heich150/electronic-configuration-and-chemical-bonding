@@ -43,11 +43,14 @@ button,select{font:inherit;color:var(--text);background:var(--panel);border:1px 
 #caption{min-height:3em;margin:10px 0 0;font-size:16px}
 .note{color:#ffcf8a;font-size:13px;margin:8px 0 0}
 .hide{display:none!important}
+.scope{display:inline-block;margin:0 0 10px;color:#98a5bf;font-size:14px}
+.el.off{opacity:.18;pointer-events:none}
 </style>
 </head>
 <body>
 <main>
 <h1>Elements and Bonds</h1>
+<label class="scope">Content <select id="selScope"><option value="all">Everything</option><option value="igcse">Cambridge IGCSE only</option></select></label>
 <nav class="tabs">
   <button class="tab on" data-tab="elements">Periodic table</button>
   <button class="tab" data-tab="reaction">Chemical bonding</button>
@@ -70,7 +73,7 @@ button,select{font:inherit;color:var(--text);background:var(--panel);border:1px 
       <label>Element B<select id="selB"></select></label>
       <label id="oxWrap" class="hide">Metal charge<select id="selOx"></select></label>
       <label class="covalentOnly">Electron pairs<select id="selPairs"><option value="lines">1 line</option><option value="dots">2 dots</option></select></label>
-      <label class="covalentOnly">Molecule shape<select id="selShape"><option value="flat">Flat</option><option value="real">Real 3D shape</option></select></label>
+      <label class="covalentOnly" id="shapeWrap">Molecule shape<select id="selShape"><option value="flat">Flat</option><option value="real">Real 3D shape</option></select></label>
       <label id="formWrap" class="hide">Compound<select id="selForm"></select></label>
       <button class="primary" id="react">Show bonding</button>
     </div>
@@ -183,11 +186,11 @@ function show(z){
   }).join("");
   $("info").innerHTML=`<h2>${NAMES[z-1]} (${SYM[z-1]})</h2>
   <div style="color:var(--muted)">Atomic number ${z} · ${CATS[category(z)][0]}</div>
-  <div class="label">Electron configuration</div><div class="config">${fmt(c)}</div>
-  <div class="label">Noble gas shorthand</div><div class="config">${shorthand(z)}</div>
-  <div class="label">Electrons per shell</div><div class="chips">${sh.map((n,i)=>`<span class="chip">${"KLMNOPQ"[i]} (n=${i+1}): <b>${n}</b></span>`).join("")}</div>
-  <div class="label">Orbitals beyond the noble gas core</div><div class="orbitals">${boxes}</div>
-  ${z>=104?'<p class="note">Configuration for this superheavy element is a theoretical prediction.</p>':EXC[z]?'<p class="note">This element is an exception to the simple filling order.</p>':""}
+  ${igcse()?`<div class="label">Electron configuration</div><div class="config">${sh.join(",")}</div>`:`<div class="label">Electron configuration</div><div class="config">${fmt(c)}</div>
+  <div class="label">Noble gas shorthand</div><div class="config">${shorthand(z)}</div>`}
+  <div class="label">Electrons per shell</div><div class="chips">${sh.map((n,i)=>`<span class="chip">${igcse()?`Shell ${i+1}`:`${"KLMNOPQ"[i]} (n=${i+1})`}: <b>${n}</b></span>`).join("")}</div>
+  ${igcse()?"":`<div class="label">Orbitals beyond the noble gas core</div><div class="orbitals">${boxes}</div>`}
+  ${igcse()?"":z>=104?'<p class="note">Configuration for this superheavy element is a theoretical prediction.</p>':EXC[z]?'<p class="note">This element is an exception to the simple filling order.</p>':""}
   <p><button class="primary" id="useIt">Show bonding with ${SYM[z-1]}</button></p>`;
   $("useIt").onclick=()=>{$("selA").value=z;openTab("reaction");refreshOx();run();};
 }
@@ -200,6 +203,7 @@ const ANION={1:1,7:3,8:2,9:1,15:3,16:2,17:1,34:2,35:1,52:2,53:1};
 const COVAL=[1,5,6,7,8,9,14,15,16,17,32,33,34,35,51,52,53];
 const VE={1:1,5:3,6:4,14:4,32:4,7:5,15:5,33:5,51:5,8:6,16:6,34:6,52:6,9:7,17:7,35:7,53:7,36:8,54:8};
 const need=z=>z===1?1:z===5?3:8-VE[z];
+const igcse=()=>$("selScope").value==="igcse";
 const PICK=Object.keys(SYM).map(i=>+i+1).filter(z=>OX[z]||COVAL.includes(z)||[2,10,18,36,54].includes(z));
 const ROOT={1:"hydride",5:"boride",6:"carbide",7:"nitride",8:"oxide",9:"fluoride",14:"silicide",15:"phosphide",16:"sulfide",17:"chloride",32:"germanide",33:"arsenide",34:"selenide",35:"bromide",51:"antimonide",52:"telluride",53:"iodide"};
 const gcd=(a,b)=>b?gcd(b,a%b):a;
@@ -238,12 +242,19 @@ function covalent(a,b){
   const common={"H₂O":"Water","NH₃":"Ammonia","CH₄":"Methane","PH₃":"Phosphine","H₂S":"Hydrogen sulfide","SiH₄":"Silane","Cl₂O":"Dichlorine monoxide","Br₂O":"Dibromine monoxide","I₂O":"Diiodine monoxide","ClF":"Chlorine monofluoride","BrF":"Bromine monofluoride","IF":"Iodine monofluoride","BrCl":"Bromine monochloride","ICl":"Iodine monochloride","IBr":"Iodine monobromide","GeH₄":"Germane","AsH₃":"Arsine","SbH₃":"Stibine"}[mol.formula];
   const [p,q]=parts;
   mol.name=common||`${NAMES[p[0]-1]} ${(q[1]>1?pre[q[1]]:"")+ROOT[q[0]]}`;
-  if([15,16,33,34,51,52,53,35,17].includes(c)&&[9,17,35,8].includes(o))mol.note="This pair can also form compounds with more bonds (expanded octet). The animation shows the one that follows the octet rule.";
+  if([15,16,33,34,51,52,53,35,17].includes(c)&&[9,17,35,8].includes(o))if(!igcse())mol.note="This pair can also form compounds with more bonds (expanded octet). The animation shows the one that follows the octet rule.";
   return mol;
 }
 
 /* Pairs with expanded-octet molecules (P, S and Xe). The first entry follows the octet rule where possible. */
+const isExpanded=f=>{const u=f.bonds.reduce((t,x)=>t+x[2],0);return 2*u+2*Math.floor((VE[f.atoms[0]]-u)/2)>8;};
 function expandedForms(a,b){
+  const all=expandedFormsAll(a,b);
+  if(!all||!igcse())return all;
+  const kept=all.filter(f=>!isExpanded(f));
+  return kept.length>1?kept:null;
+}
+function expandedFormsAll(a,b){
   const key=[a,b].sort((x,y)=>x-y).join("-");
   const make=(center,outer,n,order,formula,name,note)=>({...star(center,outer,n,order),formula,name,note});
   const octet=(center,outer,n,formula,name)=>make(center,outer,n,1,formula,name);
@@ -266,6 +277,12 @@ function expandedForms(a,b){
 }
 
 function analyse(a,b,ox,form=0){
+  if(igcse()){
+    const all=expandedFormsAll(a,b),kept=all&&all.filter(f=>!isExpanded(f));
+    if(all&&!kept.length)return{type:"none",title:"Not in the IGCSE content",error:"This compound has an expanded octet, which is not part of the IGCSE course. Choose \u201cEverything\u201d to see it."};
+    if(kept&&kept.length===1)return{type:"covalent",...kept[0]};
+  }
+  if(igcse()&&([a,b].some(z=>[2,10,18,36,54].includes(z))&&![a,b].every(z=>[2,10,18,36,54].includes(z)))&&(a===36||b===36||a===54||b===54))return{type:"none",title:"Not in the IGCSE content",error:"Compounds of noble gases are not part of the IGCSE course. Choose \u201cEverything\u201d to see them."};
   const forms=expandedForms(a,b);
   if(forms)return{type:"covalent",...forms[form]||forms[0]};
   const noble=z=>[2,10,18,36,54].includes(z);
@@ -791,7 +808,7 @@ function metallicScene(svg,d){
 let scene=null,progress=0,playing=false,last=null,clock=0;
 function fillElementMenus(){
   const byName=$("selSort").value==="name";
-  const list=[...PICK].sort((a,b)=>byName?NAMES[a-1].localeCompare(NAMES[b-1]):a-b);
+  const list=PICK.filter(z=>!igcse()||z<=20).sort((a,b)=>byName?NAMES[a-1].localeCompare(NAMES[b-1]):a-b);
   for(const id of["selA","selB"]){
     const chosen=$(id).value;
     // the part used for sorting comes first, so typing in the menu jumps to it
@@ -803,6 +820,18 @@ fillElementMenus();
 $("selA").value=11;$("selB").value=17;
 $("selSort").onchange=fillElementMenus; // keeps the current choice and animation
 function metalOf(){const a=+$("selA").value,b=+$("selB").value;return OX[a]&&!OX[b]&&ANION[b]?a:OX[b]&&!OX[a]&&ANION[a]?b:null;}
+function applyScope(){
+  const on=igcse(),shown=document.querySelector(".el.on");
+  if(shown)show(+shown.dataset.z);
+  document.querySelectorAll(".el").forEach(b=>b.classList.toggle("off",on&&+b.dataset.z>20));
+  $("shapeWrap").classList.toggle("hide",on);
+  if(on)$("selShape").value="flat";
+  document.querySelectorAll("#examples button").forEach(b=>b.classList.toggle("hide",on&&["PCl₅","SO₂","XeF₄"].includes(b.textContent)));
+  fillElementMenus();
+  if(on){for(const id of["selA","selB"])if(+$(id).value>20)$(id).value=id==="selA"?11:17;}
+  refreshOx();run();
+}
+$("selScope").onchange=applyScope;
 function refreshForms(){
   const forms=expandedForms(+$("selA").value,+$("selB").value);
   $("formWrap").classList.toggle("hide",!forms);
@@ -829,7 +858,7 @@ function run(){
   else{title=d.title;sub=en;scene=null;
     [a,b].forEach((z,i)=>{const g=atomShape(svg,z,62,i?CB:CA).g;move(g,i?600:300,260);});
     T(svg,"✕",{x:450,y:260,"font-size":48,fill:"#98a5bf"});}
-  document.querySelectorAll(".covalentOnly").forEach(e=>e.classList.toggle("hide",d.type!=="covalent"));
+  document.querySelectorAll(".covalentOnly").forEach(e=>e.classList.toggle("hide",d.type!=="covalent"||(e.id==="shapeWrap"&&igcse())));
   Object.assign(view3d,{yaw:.5,pitch:-.3,spin:!matchMedia("(prefers-reduced-motion: reduce)").matches});drag=null;
   updateDragCursor();
   $("rTitle").textContent=title;$("rSub").textContent=sub;$("rNote").textContent=note;
