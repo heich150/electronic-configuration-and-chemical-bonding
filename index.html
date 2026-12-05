@@ -43,6 +43,12 @@ button,select{font:inherit;color:var(--text);background:var(--panel);border:1px 
 #caption{min-height:3em;margin:10px 0 0;font-size:16px}
 .note{color:#ffcf8a;font-size:13px;margin:8px 0 0}
 .hide{display:none!important}
+.ionbox{background:#151d2e;border:1px solid #2c3850;border-radius:10px;padding:10px 12px;line-height:1.5;font-size:15px}
+.qrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#qInput{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-width:220px}
+.score{margin-left:auto;color:var(--muted)}
+.feedback{margin-top:12px;padding:10px 12px;border-radius:10px;line-height:1.5;border:1px solid var(--line);background:#151d2e}
+.feedback.good{border-color:#5ee6c5}.feedback.bad{border-color:#ff8fab}
 .scope{display:inline-block;margin:0 0 10px;color:#98a5bf;font-size:14px}
 .el.off{opacity:.18;pointer-events:none}
 </style>
@@ -54,6 +60,7 @@ button,select{font:inherit;color:var(--text);background:var(--panel);border:1px 
 <nav class="tabs">
   <button class="tab on" data-tab="elements">Periodic table</button>
   <button class="tab" data-tab="reaction">Chemical bonding</button>
+  <button class="tab" data-tab="practice">Practice</button>
 </nav>
 
 <section id="elements">
@@ -90,6 +97,28 @@ button,select{font:inherit;color:var(--text);background:var(--panel);border:1px 
     </div>
     <p id="caption" aria-live="polite"></p>
     <p class="note" id="rNote"></p>
+  </div>
+</section>
+<section id="practice" class="hide">
+  <div class="card">
+    <div class="controls">
+      <label>Questions about<select id="qType"><option value="mixed">A mix</option><option value="config">Electronic configuration</option><option value="compound">Compound formula</option><option value="type">Type of bonding</option><option value="ion">Ion charge</option></select></label>
+      <span id="qScore" class="score"></span>
+      <button id="qReset" class="hide">Reset score</button>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2 id="qText"></h2>
+    <div id="qHint" style="color:var(--muted);margin:0 0 10px"></div>
+    <div id="qAnswer" class="qrow"><input id="qInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer"><button class="primary" id="qCheck">Check</button></div>
+    <div id="qChoices" class="qrow hide"></div>
+    <div id="qFeedback" class="feedback hide" aria-live="polite"></div>
+    <div class="qrow" style="margin-top:12px">
+      <button id="qWatch" class="hide">Watch the animation</button>
+      <button id="qTable" class="hide">See it in the periodic table</button>
+      <button id="qSkip">Skip</button>
+      <button class="primary hide" id="qNext">Next question</button>
+    </div>
   </div>
 </section>
 </main>
@@ -165,6 +194,42 @@ SYM.forEach((s,i)=>{
 $("legend").innerHTML=Object.values(CATS).map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join("");
 
 let orbiting=[];
+/* ---------- ion and charge helper ---------- */
+const ionText=(sym,q,sign)=>sym+(q>1?supD(q):"")+sign;
+function groupOf(z){const [r,c]=position(z);return r>=9?null:c;}
+function ionHelper(z){
+  const c=groupOf(z),sh=shells(config(z)),sym=SYM[z-1];
+  const shellText=a=>a.join(",");
+  const same=e=>[2,10,18,36,54,86].includes(e)?`, the same as ${NAMES[e-1].toLowerCase()}`:"";
+  const noble=e=>[2,10,18,36,54,86].includes(e)?NAMES[e-1].toLowerCase():null;
+  let head,body;
+  if(c===null||(c>=3&&c<=12)){
+    head=c===null?"Inner transition metal":"Transition metal";
+    const list=OX[z]||[];
+    body=list.length?`Metals lose electrons to form positive ions. ${sym} commonly forms ${list.map(q=>ionText(sym,q,"⁺")).join(" or ")}. Transition metals can form more than one ion, because they can lose different numbers of electrons.`:`Metals lose electrons to form positive ions. ${sym} can form more than one ion.`;
+    return`<div class="label">Ion and charge</div><div class="ionbox"><b>${head}</b><br>${body}</div>`;
+  }
+  const outer=sh[sh.length-1],group=c<=2?c:c>=13?c-10:null,groupName=c===18?"Group 0":c===1||c===2?"Group "+["","I","II"][c]:"Group "+["III","IV","V","VI","VII"][c-13];
+  const lines=[`<b>${z===1?"Group I (or VII)":groupName}</b> · ${z===2?2:outer} outer electron${(z===2?2:outer)===1?"":"s"}`];
+  if(z===1){
+    lines.push("Hydrogen has 1 electron. It can lose it to form H⁺, gain one to form H⁻, or share it in a covalent bond.");
+  }else if(c===18){
+    lines.push(`The outer shell is full (${shellText(sh)}), so ${sym} is stable. It does not gain, lose or share electrons, and it does not form ions.`);
+  }else if(c===1||c===2||c===13){
+    const n=c===13?3:c,ion=sh.slice(0,-1),e=z-n;
+    lines.push(`${sym} loses <b>${n}</b> electron${n>1?"s":""} from its outer shell. ${ion.length?`The ion has the electron arrangement <b>${shellText(ion)}</b>${same(e)}, which is stable.`:""}`);
+    lines.push(`It now has ${z} protons (+${z}) but only ${e} electrons (−${e}), so the charge is (+${z}) + (−${e}) = <b>+${n}</b>. The ion is <b>${ionText(sym,n,"⁺")}</b>.`);
+  }else if(c===14){
+    lines.push(`${sym} has 4 outer electrons. That is too many to lose or gain easily, so it usually <b>shares 4 electrons</b> in covalent bonds.`);
+  }else{
+    const n=18-c,ion=[...sh.slice(0,-1),8],e=z+n;
+    lines.push(`${sym} gains <b>${n}</b> electron${n>1?"s":""} to fill its outer shell. The ion has the electron arrangement <b>${shellText(ion)}</b>${same(e)}, which is stable.`);
+    lines.push(`It now has ${z} protons (+${z}) and ${e} electrons (−${e}), so the charge is (+${z}) + (−${e}) = <b>−${n}</b>. The ion is <b>${ionText(sym,n,"⁻")}</b>.`);
+    lines.push(`${sym} can also share ${n} electron${n>1?"s":""} in covalent bonds.`);
+  }
+  return`<div class="label">Ion and charge</div><div class="ionbox">${lines.join("<br>")}</div>`;
+}
+
 function show(z){
   document.querySelectorAll(".el").forEach(e=>e.classList.toggle("on",+e.dataset.z===z));
   const c=config(z),sh=shells(c),svg=$("bohr");svg.innerHTML="";orbiting=[];
@@ -189,6 +254,7 @@ function show(z){
   ${igcse()?`<div class="label">Electron configuration</div><div class="config">${sh.join(",")}</div>`:`<div class="label">Electron configuration</div><div class="config">${fmt(c)}</div>
   <div class="label">Noble gas shorthand</div><div class="config">${shorthand(z)}</div>`}
   <div class="label">Electrons per shell</div><div class="chips">${sh.map((n,i)=>`<span class="chip">${igcse()?`Shell ${i+1}`:`${"KLMNOPQ"[i]} (n=${i+1})`}: <b>${n}</b></span>`).join("")}</div>
+  ${ionHelper(z)}
   ${igcse()?"":`<div class="label">Orbitals beyond the noble gas core</div><div class="orbitals">${boxes}</div>`}
   ${igcse()?"":z>=104?'<p class="note">Configuration for this superheavy element is a theoretical prediction.</p>':EXC[z]?'<p class="note">This element is an exception to the simple filling order.</p>':""}
   <p><button class="primary" id="useIt">Show bonding with ${SYM[z-1]}</button></p>`;
@@ -311,15 +377,21 @@ const lerp=(a,b,t)=>a+(b-a)*t;
 const ease=(t,a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u);};
 const polar=(r,a)=>[r*Math.cos(a),r*Math.sin(a)];
 const TAU=Math.PI*2,CA="#ffd166",CB="#5ee6c5";
-function atomShape(parent,z,R,color){
+function atomShape(parent,z,R,color,core=20){
   const g=S("g",{},parent);
   const halo=S("circle",{r:R,fill:color,"fill-opacity":.06,stroke:color,"stroke-opacity":.6,"stroke-width":1.5},g);
-  S("circle",{r:20,fill:CATS[category(z)][1]},g);
+  S("circle",{r:core,fill:CATS[category(z)][1]},g);
   T(g,SYM[z-1],{fill:"#0b1020","font-size":18,"font-weight":700});
   return{g,halo};
 }
 const move=(e,x,y)=>e.setAttribute("transform",`translate(${x},${y})`);
-const dot=(parent,color)=>S("circle",{r:6,fill:color,stroke:"#0b101a","stroke-width":1.5},parent);
+// dot-and-cross: electrons from the first atom are dots (•), from the second atom crosses (×)
+function dot(parent,color){
+  if(color!==CB)return S("circle",{class:"e",r:6,fill:"#fff",stroke:"#0b101a","stroke-width":1.5},parent);
+  const g=S("g",{class:"e"},parent);
+  for(const [w,c] of [[6.5,"#0b101a"],[3,"#fff"]])S("path",{d:"M-5,-5L5,5M-5,5L5,-5",stroke:c,"stroke-width":w,"stroke-linecap":"round",fill:"none"},g);
+  return g;
+}
 
 function ionicScene(svg,d){
   const {m,x,q,p,nm,nx}=d,total=nm+nx,R=50;
@@ -410,7 +482,7 @@ function ionicScene(svg,d){
     },
     caption(t){
       const s=SYM[m-1],y=SYM[x-1];
-      if(t<.18)return`<b>1. Neutral atoms.</b> Each ${s} atom will give up ${q} electron${q>1?"s":""} (yellow). Each ${y} atom has ${have} outer electron${have>1?"s":""} and needs ${p} more to reach ${full}.`;
+      if(t<.18)return`<b>1. Neutral atoms.</b> Each ${s} atom will give up ${q} electron${q>1?"s":""} (shown as dots •). Each ${y} atom has ${have} outer electron${have>1?"s":""} and needs ${p} more to reach ${full}.`;
       if(t<.62)return`<b>2. Electron transfer.</b> Electrons move from the metal to the nonmetal. The charges change with each electron lost or gained. In total ${nm*q} electron${nm*q>1?"s are":" is"} transferred: ${nm} × ${q} lost = ${nx} × ${p} gained.`;
       if(t<.72)return`<b>3. Ions are complete.</b> ${s} becomes ${s}${supD(q)}⁺ and ${y} becomes ${y}${supD(p)}⁻.`;
       return`<b>4. Ionic bond.</b> Opposite charges attract. This drawing shows only the ratio of ions in ${d.formula}. The real solid is not a separate molecule but a <b>lattice</b>: the blue dotted lines show that more ions continue around these. The exact lattice type depends on the compound.`;
@@ -767,7 +839,7 @@ function covalentScene(svg,d){
     },
     caption(t){
       const kinds=[...new Set(atoms)];
-      if(t<.18)return`<b>1. Separate atoms.</b> Outer electrons: ${kinds.map(z=>{const u=unpairedCount(VE[z]),n=(VE[z]-u)/2;return`${SYM[z-1]} has ${VE[z]} (${n} pair${n===1?"":"s"}, ${u} unpaired)`;}).join("; ")}. Dot colours show which atom each electron came from.`;
+      if(t<.18)return`<b>1. Separate atoms.</b> Outer electrons: ${kinds.map(z=>{const u=unpairedCount(VE[z]),n=(VE[z]-u)/2;return`${SYM[z-1]} has ${VE[z]} (${n} pair${n===1?"":"s"}, ${u} unpaired)`;}).join("; ")}. Dots (•) are electrons from ${SYM[atoms[0]-1]}, crosses (×) from ${SYM[atoms[atoms.length>1?1:0]-1]}.`;
       const C=SYM[central-1],n0=expanded?1:0;
       if(expanded&&t<.38){const u=unpairedCount(VE[central]);return`<b>2. Pairs split.</b> A free ${C} atom has ${u?`only ${u} unpaired electron${u===1?"":"s"}`:"no unpaired electrons"}, but it needs ${used[0]}. In the school model, paired electrons separate and move into empty ${shellNumber(central)}d orbitals, giving ${used[0]} unpaired electrons. (Modern calculations show that d orbitals actually play only a small part.)`;}
       if(t<phase.share[0])return`<b>${2+n0}. Atoms approach.</b> Their outer shells begin to overlap.`;
@@ -778,28 +850,38 @@ function covalentScene(svg,d){
 }
 
 function metallicScene(svg,d){
-  const pts=[],els=[];
+  const alloy=d.a!==d.b,pts=[],els=[];
+  // in an alloy the two kinds of atom have different sizes (here: bigger for lower rows of the table)
+  const sizeOf=z=>!alloy?40:z===d.a?46:Math.max(30,Math.min(58,(position(z)[0]===position(d.a)[0]?32:46+(position(z)[0]-position(d.a)[0])*10)));
   for(let r=0;r<3;r++)for(let c=0;c<5;c++)pts.push({z:(r+c)%2?d.b:d.a,f:[250+c*100,150+r*110],s:[(c<2.5?150:750)+(c-(c<2.5?.5:3.5))*110,150+r*110]});
-  const atoms=pts.map(p=>atomShape(svg,p.z,40,p.z===d.a?CA:CB));
+  const atoms=pts.map(p=>atomShape(svg,p.z,sizeOf(p.z),p.z===d.a?CA:CB,alloy?Math.max(17,sizeOf(p.z)*.55):20));
   const charges=pts.map(()=>T(svg,"+",{"font-size":22,"font-weight":700}));
-  pts.forEach((p,i)=>{const k=OX[p.z][OX[p.z].length-1]>1?2:1;for(let j=0;j<k;j++)els.push({i,j,k,seed:i*2.4+j*3.1,el:dot(svg,"#9fc3ff")});});
-  T(svg,d.a===d.b?SYM[d.a-1]+" metal":SYM[d.a-1]+" + "+SYM[d.b-1]+" mixture",{x:450,y:480,"font-size":26,"font-weight":700});
+  pts.forEach((p,i)=>{const k=OX[p.z][OX[p.z].length-1]>1?2:1;for(let j=0;j<k;j++)els.push({i,j,k,seed:i*2.4+j*3.1,el:dot(svg,"#fff")});});
+  T(svg,alloy?SYM[d.a-1]+" + "+SYM[d.b-1]+" alloy (a mixture of metals)":SYM[d.a-1]+" metal",{x:450,y:452,"font-size":26,"font-weight":700});
+  const force=T(svg,"Force  →",{x:450,y:78,"font-size":24,"font-weight":700,fill:"#ff8fab"});
+  const blocked=T(svg,"Different sizes: the layers jam",{x:450,y:492,"font-size":20,fill:"#ff8fab"});
   return{
-    duration:8000,
+    duration:11000,
     render(t,time){
-      const come=ease(t,.15,.5),free=ease(t,.5,.75);
-      const pos=pts.map(p=>[lerp(p.s[0],p.f[0],come),lerp(p.s[1],p.f[1],come)]);
+      const come=ease(t,.12,.4),free=ease(t,.4,.6),push=ease(t,.68,.9);
+      // the top layer is pushed sideways: in a pure metal it slides one whole atom along, in an alloy it jams and springs back
+      const slide=alloy?24*Math.sin(Math.PI*push):100*push;
+      const pos=pts.map((p,i)=>[lerp(p.s[0],p.f[0],come)+(i<5?slide:0),lerp(p.s[1],p.f[1],come)]);
       pos.forEach((v,i)=>{move(atoms[i].g,...v);atoms[i].halo.setAttribute("opacity",1-free);charges[i].setAttribute("x",v[0]+25);charges[i].setAttribute("y",v[1]-23);charges[i].setAttribute("opacity",free);});
       els.forEach(e=>{
-        const [dx,dy]=polar(40,TAU*e.j/e.k+e.seed);
+        const [dx,dy]=polar(sizeOf(pts[e.i].z),TAU*e.j/e.k+e.seed);
         const wx=450+255*Math.sin(time/(2100+e.seed*70)+e.seed*1.7),wy=260+160*Math.sin(time/(1500+e.seed*55)+e.seed*2.9);
         move(e.el,lerp(pos[e.i][0]+dx,wx,free),lerp(pos[e.i][1]+dy,wy,free));
       });
+      force.setAttribute("opacity",ease(t,.64,.7)*(t<.95?1:1-ease(t,.95,1)));
+      blocked.setAttribute("opacity",alloy?ease(t,.78,.84):0);
     },
     caption(t){
-      if(t<.15)return"<b>1. Metal atoms.</b> Metals hold their outer electrons loosely.";
-      if(t<.5)return"<b>2. Atoms pack together</b> into a closely packed structure.";
-      return"<b>3. Metallic bond.</b> Outer electrons become delocalised, and the positive ions are held together by their attraction to this shared 'sea' of electrons.";
+      if(t<.12)return"<b>1. Metal atoms.</b> Metals hold their outer electrons loosely.";
+      if(t<.4)return"<b>2. Atoms pack together</b> into regular layers."+(alloy?" In an alloy the atoms are of different sizes.":"");
+      if(t<.64)return"<b>3. Metallic bond.</b> Outer electrons become delocalised, and the positive ions are held together by their attraction to this shared 'sea' of electrons.";
+      if(alloy)return"<b>4. Why alloys are harder.</b> Atoms of different sizes disturb the regular layers, so the layers cannot slide over each other easily when a force is applied. This makes alloys harder than the pure metals.";
+      return"<b>4. Why metals bend.</b> When a force is applied, the layers of positive ions slide over each other. The sea of electrons still holds the ions together, so the metal changes shape without breaking. This is why metals are malleable and ductile.";
     }
   };
 }
@@ -906,10 +988,95 @@ $("selOx").onchange=run;$("selForm").onchange=run;$("react").onclick=run;
 });
 function openTab(name){
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.tab===name));
-  for(const id of["elements","reaction"])$(id).classList.toggle("hide",id!==name);
+  for(const id of["elements","reaction","practice"])$(id).classList.toggle("hide",id!==name);
   window.scrollTo(0,0);
 }
-document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{openTab(t.dataset.tab);if(t.dataset.tab==="reaction")run();});
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{openTab(t.dataset.tab);if(t.dataset.tab==="reaction")run();if(t.dataset.tab==="practice"&&!question)nextQuestion();});
+/* ---------- practice ---------- */
+let question=null,scoreRight=0,scoreTotal=0,lastKey="";
+const IONIC_METALS=[3,11,12,13,19,20],IONIC_NONMETALS=[7,8,9,16,17];
+const COVALENT_PAIRS=[[1,1],[8,8],[7,7],[17,17],[9,9],[1,17],[1,9],[1,8],[1,7],[1,6],[6,17],[1,16]];
+const pick=list=>list[Math.floor(Math.random()*list.length)];
+const subToDigits=t=>t.replace(/[₀-₉]/g,c=>"₀₁₂₃₄₅₆₇₈₉".indexOf(c));
+function parseFormula(t){const m={};let ok=true;const rest=subToDigits(t).replace(/\s+/g,"").replace(/([A-Z][a-z]?)(\d*)/g,(_,e,n)=>{m[e]=(m[e]||0)+(+n||1);return"";});return rest?null:m;}
+const sameFormula=(x,y)=>x&&y&&Object.keys(x).length===Object.keys(y).length&&Object.keys(x).every(k=>x[k]===y[k]);
+const nameOf=z=>`${NAMES[z-1].toLowerCase()} (${SYM[z-1]})`;
+function makeQuestion(kind){
+  if(kind==="mixed")kind=pick(["config","compound","type","ion"]);
+  if(kind==="config"){
+    const z=pick(Array.from({length:20},(_,i)=>i+1)),sh=shells(config(z));
+    return{kind,key:"c"+z,text:`Write the electronic configuration of ${nameOf(z)}.`,hint:"Give the number of electrons in each shell, separated by commas, for example 2,8,1.",
+      check:v=>{const n=(v.match(/\d+/g)||[]).map(Number);return n.length===sh.length&&n.every((x,i)=>x===sh[i]);},
+      answer:sh.join(","),why:`${SYM[z-1]} has ${z} electrons. The first shell holds up to 2, the second up to 8 and the third up to 8 (for the first 20 elements), so they fill as ${sh.join(",")}.`,z};
+  }
+  if(kind==="ion"){
+    const z=pick([...IONIC_METALS,...IONIC_NONMETALS]),metal=!!OX[z],n=metal?OX[z][0]:ANION[z],sign=metal?"⁺":"⁻",other=metal?"⁻":"⁺";
+    const right=ionText(SYM[z-1],n,sign),opts=new Set([right,ionText(SYM[z-1],n,other)]);
+    for(const q of [1,2,3,n+1,n-1])if(q>0&&opts.size<4)opts.add(ionText(SYM[z-1],q,sign));
+    const sh=shells(config(z));
+    return{kind,key:"i"+z,text:`What ion does ${nameOf(z)} form?`,hint:"Choose the correct ion and charge.",choices:[...opts].sort(()=>Math.random()-.5),answer:right,
+      check:v=>v===right,
+      why:metal?`${SYM[z-1]} has ${sh[sh.length-1]} outer electron${sh[sh.length-1]>1?"s":""}. It loses ${n} to reach a full outer shell, so it has ${n} more protons than electrons and a charge of ${n}+.`:`${SYM[z-1]} has ${sh[sh.length-1]} outer electrons. It gains ${n} to reach a full outer shell, so it has ${n} more electrons than protons and a charge of ${n}−.`,z};
+  }
+  const bond=pick(kind==="type"?["ionic","ionic","covalent","covalent","metallic"]:["ionic","covalent"]);
+  let a,b;
+  if(bond==="ionic"){a=pick(IONIC_METALS);b=pick(IONIC_NONMETALS);}
+  else if(bond==="covalent")[a,b]=pick(COVALENT_PAIRS);
+  else{a=pick([3,11,12,13,19,20]);b=pick([a,a,pick([11,12,13,19,20])]);}
+  const d=analyse(a,b,0);
+  if(kind==="type"){
+    return{kind,key:`t${a}-${b}`,a,b,text:bond==="metallic"?(a===b?`What type of bonding holds the atoms in ${NAMES[a-1].toLowerCase()} metal together?`:`What type of bonding is found in a mixture of ${NAMES[a-1].toLowerCase()} and ${NAMES[b-1].toLowerCase()}?`):`What type of bonding is in the compound formed by ${nameOf(a)} and ${nameOf(b)}?`,
+      hint:"Choose one.",choices:["Ionic","Covalent","Metallic"],answer:bond[0].toUpperCase()+bond.slice(1),check:v=>v.toLowerCase()===bond,
+      why:bond==="ionic"?"A metal and a nonmetal: the metal transfers electrons to the nonmetal, forming oppositely charged ions.":bond==="covalent"?"Two nonmetals share pairs of electrons.":"Metal atoms release their outer electrons into a shared sea that holds the positive ions together.",watch:true};
+  }
+  // compound formula
+  const text=a===b?`What molecule is formed when two ${NAMES[a-1].toLowerCase()} (${SYM[a-1]}) atoms bond?`:`What compound do ${nameOf(a)} and ${nameOf(b)} form?`;
+  const why=d.type==="ionic"?`${SYM[a-1]} loses ${d.q} electron${d.q>1?"s":""} to form ${ionText(SYM[a-1],d.q,"⁺")}. ${SYM[b-1]} gains ${d.p} to form ${ionText(SYM[b-1],d.p,"⁻")}. The charges must balance, so the ratio is ${d.nm} ${SYM[a-1]} : ${d.nx} ${SYM[b-1]}.`
+    :`The atoms share electrons until each has a full outer shell. ${d.formula} has ${d.bonds.reduce((t,x)=>t+x[2],0)} shared pair${d.bonds.reduce((t,x)=>t+x[2],0)>1?"s":""}.`;
+  return{kind,key:`f${a}-${b}`,a,b,text,hint:"Type the formula, for example NaCl or H2O. You can use normal numbers instead of subscripts.",check:v=>sameFormula(parseFormula(v),parseFormula(d.formula)),
+    near:v=>{const x=parseFormula(v),y=parseFormula(d.formula);return !!x&&sameFormula(Object.fromEntries(Object.entries(x).map(([k,n])=>[k[0].toUpperCase()+k.slice(1).toLowerCase(),n])),y);},
+    answer:d.formula,why,watch:true};
+}
+function nextQuestion(){
+  let q,tries=0;
+  do{q=makeQuestion($("qType").value);tries++;}while(q.key===lastKey&&tries<12);
+  lastKey=q.key;question=q;q.done=false;
+  $("qText").textContent=q.text;$("qHint").textContent=q.hint;
+  const choice=!!q.choices;
+  $("qAnswer").classList.toggle("hide",choice);$("qChoices").classList.toggle("hide",!choice);
+  $("qChoices").innerHTML="";
+  if(choice)q.choices.forEach(c=>{const b=document.createElement("button");b.textContent=c;b.onclick=()=>answer(c,b);$("qChoices").appendChild(b);});
+  $("qInput").value="";$("qFeedback").classList.add("hide");
+  for(const id of["qWatch","qTable","qNext"])$(id).classList.add("hide");
+  $("qSkip").classList.remove("hide");$("qCheck").disabled=false;
+  if(!choice)$("qInput").focus({preventScroll:true});
+  updateScore();
+}
+function updateScore(){$("qScore").textContent=scoreTotal?`Score: ${scoreRight} / ${scoreTotal}`:"";$("qReset").classList.toggle("hide",!scoreTotal);}
+function answer(value,button){
+  const q=question;if(!q||q.done)return;
+  if(!q.choices&&!value.trim())return;
+  q.done=true;scoreTotal++;
+  const ok=q.check(value.trim());if(ok)scoreRight++;
+  const fb=$("qFeedback");fb.className="feedback "+(ok?"good":"bad");
+  const close=!ok&&q.near&&q.near(value);
+  fb.innerHTML=(ok?"<b>Correct!</b> ":close?"<b>Nearly.</b> Check your capital letters: element symbols start with a capital and any second letter is small. ":"<b>Not quite.</b> ")+`The answer is <b>${q.answer}</b>.<br>${q.why}`;
+  if(q.choices)[...$("qChoices").children].forEach(b=>{b.disabled=true;if(q.check(b.textContent))b.classList.add("primary");else if(b===button)b.style.borderColor="#ff8fab";});
+  $("qCheck").disabled=true;
+  $("qWatch").classList.toggle("hide",!q.watch);$("qTable").classList.toggle("hide",!q.z);
+  $("qNext").classList.remove("hide");$("qSkip").classList.add("hide");
+  updateScore();
+}
+$("qCheck").onclick=()=>answer($("qInput").value);
+$("qInput").onkeydown=e=>{if(e.key==="Enter")(question&&question.done?nextQuestion():answer($("qInput").value));};
+$("qReset").onclick=()=>{scoreRight=scoreTotal=0;lastKey="";nextQuestion();};
+$("qNext").onclick=nextQuestion;$("qType").onchange=nextQuestion;
+$("qSkip").onclick=()=>{if(question&&!question.done){question.done=true;scoreTotal++;updateScore();}nextQuestion();};
+$("qTable").onclick=()=>{openTab("elements");show(question.z);};
+$("qWatch").onclick=()=>{
+  const q=question;$("selA").value=q.a;$("selB").value=q.b;refreshOx();openTab("reaction");run();
+  if(scene){progress=0;playing=true;last=null;$("play").textContent="Pause";}
+};
 show(11);refreshOx();run();requestAnimationFrame(frame);
 </script>
 </body>
