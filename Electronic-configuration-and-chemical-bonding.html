@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elements and Bonds</title>
+<style>
+:root{--bg:#0f1420;--panel:#182031;--line:#2c3850;--text:#e8edf7;--muted:#98a5bf;--accent:#6ea8ff;--ea:#ffd166;--eb:#5ee6c5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1200px;margin:auto;padding:16px}
+h1{font-size:22px;margin:4px 0 12px}
+h2{margin:0;font-size:22px}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:16px}
+button,select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.tab{border-radius:8px 8px 0 0;border-bottom:0}
+.tab.on,.primary{background:var(--accent);color:#08101f;border-color:var(--accent);font-weight:600}
+.scroll{overflow-x:auto;padding:3px}
+#table{display:grid;grid-template-columns:repeat(18,minmax(42px,1fr));gap:3px;min-width:820px}
+.el{aspect-ratio:1;padding:2px;border:2px solid transparent;border-radius:6px;color:#0b1020;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.el small{font-size:10px;opacity:.75}.el b{font-size:17px}
+.el:hover{filter:brightness(1.15)}
+.el.on{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+.marker{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0;color:var(--muted);font-size:13px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.detail{display:grid;grid-template-columns:minmax(0,430px) 1fr;gap:20px}
+@media(max-width:760px){.detail{grid-template-columns:1fr}}
+.detail svg{width:100%;height:auto}
+.label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin:14px 0 4px}
+.config{font-size:18px;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:6px;padding:3px 9px}
+.orbitals{display:flex;flex-wrap:wrap;gap:10px}
+.sub{text-align:center;font-size:12px;color:var(--muted)}
+.boxes{display:flex}.box{width:24px;height:28px;border:1px solid var(--muted);margin-left:-1px;color:var(--text);font-size:14px;line-height:26px;white-space:nowrap}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:12px}
+.controls label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+#stage{width:100%;height:auto;max-height:68vh;display:block;background:#0b101a;border-radius:10px}
+.player{display:flex;gap:10px;align-items:center;margin-top:10px}
+.player input{flex:1;min-width:60px}
+#caption{min-height:3em;margin:10px 0 0;font-size:16px}
+.note{color:#ffcf8a;font-size:13px;margin:8px 0 0}
+.hide{display:none!important}
+.ionbox{background:#151d2e;border:1px solid #2c3850;border-radius:10px;padding:10px 12px;line-height:1.5;font-size:15px}
+.qrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#qInput{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-width:220px}
+.score{margin-left:auto;color:var(--muted)}
+.feedback{margin-top:12px;padding:10px 12px;border-radius:10px;line-height:1.5;border:1px solid var(--line);background:#151d2e}
+.feedback.good{border-color:#5ee6c5}.feedback.bad{border-color:#ff8fab}
+.scope{display:inline-block;margin:0 0 10px;color:#98a5bf;font-size:14px}
+.el.off{opacity:.18;pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Elements and Bonds</h1>
+<label class="scope">Content <select id="selScope"><option value="all">Everything</option><option value="igcse">Cambridge IGCSE only</option></select></label>
+<nav class="tabs">
+  <button class="tab on" data-tab="elements">Periodic table</button>
+  <button class="tab" data-tab="reaction">Chemical bonding</button>
+  <button class="tab" data-tab="practice">Practice</button>
+</nav>
+
+<section id="elements">
+  <div class="scroll"><div id="table"></div></div>
+  <div class="legend" id="legend"></div>
+  <div class="card detail">
+    <svg id="bohr" viewBox="-220 -220 440 440" role="img" aria-label="Electron shell diagram"></svg>
+    <div id="info"></div>
+  </div>
+</section>
+
+<section id="reaction" class="hide">
+  <div class="card">
+    <div class="controls">
+      <label>Sort elements by<select id="selSort"><option value="number">Atomic number</option><option value="name">Name (A–Z)</option></select></label>
+      <label>Element A<select id="selA"></select></label>
+      <label>Element B<select id="selB"></select></label>
+      <label id="oxWrap" class="hide">Metal charge<select id="selOx"></select></label>
+      <label class="covalentOnly">Electron pairs<select id="selPairs"><option value="lines">1 line</option><option value="dots">2 dots</option></select></label>
+      <label class="covalentOnly" id="shapeWrap">Molecule shape<select id="selShape"><option value="flat">Flat</option><option value="real">Real 3D shape</option></select></label>
+      <label id="formWrap" class="hide">Compound<select id="selForm"></select></label>
+      <button class="primary" id="react">Show bonding</button>
+    </div>
+    <div class="chips" id="examples"></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2 id="rTitle"></h2>
+    <div id="rSub" style="color:var(--muted);margin:2px 0 10px"></div>
+    <svg id="stage" viewBox="0 0 900 520"></svg>
+    <div class="player" id="player">
+      <button id="play">Play</button>
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Animation position">
+      <select id="speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+    </div>
+    <p id="caption" aria-live="polite"></p>
+    <p class="note" id="rNote"></p>
+  </div>
+</section>
+<section id="practice" class="hide">
+  <div class="card">
+    <div class="controls">
+      <label>Questions about<select id="qType"><option value="mixed">A mix</option><option value="config">Electronic configuration</option><option value="compound">Compound formula</option><option value="type">Type of bonding</option><option value="ion">Ion charge</option></select></label>
+      <span id="qScore" class="score"></span>
+      <button id="qReset" class="hide">Reset score</button>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h2 id="qText"></h2>
+    <div id="qHint" style="color:var(--muted);margin:0 0 10px"></div>
+    <div id="qAnswer" class="qrow"><input id="qInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer"><button class="primary" id="qCheck">Check</button></div>
+    <div id="qChoices" class="qrow hide"></div>
+    <div id="qFeedback" class="feedback hide" aria-live="polite"></div>
+    <div class="qrow" style="margin-top:12px">
+      <button id="qWatch" class="hide">Watch the animation</button>
+      <button id="qTable" class="hide">See it in the periodic table</button>
+      <button id="qSkip">Skip</button>
+      <button class="primary hide" id="qNext">Next question</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+const SYM="H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og".split(" ");
+const NAMES="Hydrogen Helium Lithium Beryllium Boron Carbon Nitrogen Oxygen Fluorine Neon Sodium Magnesium Aluminium Silicon Phosphorus Sulfur Chlorine Argon Potassium Calcium Scandium Titanium Vanadium Chromium Manganese Iron Cobalt Nickel Copper Zinc Gallium Germanium Arsenic Selenium Bromine Krypton Rubidium Strontium Yttrium Zirconium Niobium Molybdenum Technetium Ruthenium Rhodium Palladium Silver Cadmium Indium Tin Antimony Tellurium Iodine Xenon Caesium Barium Lanthanum Cerium Praseodymium Neodymium Promethium Samarium Europium Gadolinium Terbium Dysprosium Holmium Erbium Thulium Ytterbium Lutetium Hafnium Tantalum Tungsten Rhenium Osmium Iridium Platinum Gold Mercury Thallium Lead Bismuth Polonium Astatine Radon Francium Radium Actinium Thorium Protactinium Uranium Neptunium Plutonium Americium Curium Berkelium Californium Einsteinium Fermium Mendelevium Nobelium Lawrencium Rutherfordium Dubnium Seaborgium Bohrium Hassium Meitnerium Darmstadtium Roentgenium Copernicium Nihonium Flerovium Moscovium Livermorium Tennessine Oganesson".split(" ");
+
+const CATS={alkali:["Alkali metal","#ff8a80"],alkaline:["Alkaline earth metal","#ffb774"],transition:["Transition metal","#f4d66d"],post:["Post-transition metal","#a8d8a0"],metalloid:["Metalloid","#72d6c4"],nonmetal:["Nonmetal","#8ecbff"],halogen:["Halogen","#a9b4ff"],noble:["Noble gas","#d3a6ff"],lanth:["Lanthanide","#ffa8d0"],actin:["Actinide","#e89ab0"],unknown:["Properties not established","#aab3c2"]};
+
+function category(z){
+  if(z>=109)return"unknown";
+  if([3,11,19,37,55,87].includes(z))return"alkali";
+  if([4,12,20,38,56,88].includes(z))return"alkaline";
+  if(z>=57&&z<=71)return"lanth";
+  if(z>=89&&z<=103)return"actin";
+  if([2,10,18,36,54,86].includes(z))return"noble";
+  if([9,17,35,53,85].includes(z))return"halogen";
+  if([1,6,7,8,15,16,34].includes(z))return"nonmetal";
+  if([5,14,32,33,51,52].includes(z))return"metalloid";
+  if([13,31,49,50,81,82,83,84].includes(z))return"post";
+  return"transition";
+}
+function position(z){ // [row, column]
+  if(z===1)return[1,1]; if(z===2)return[1,18];
+  if(z<=18){const s=z<=10?3:11,i=z-s;return[z<=10?2:3,i<2?i+1:i+11];}
+  if(z<=36)return[4,z-18]; if(z<=54)return[5,z-36];
+  if(z>=57&&z<=71)return[9,z-54]; if(z>=89&&z<=103)return[10,z-86];
+  if(z<=86)return[6,z<=56?z-54:z-68];
+  return[7,z<=88?z-86:z-100];
+}
+
+/* ---------- electron configurations ---------- */
+const ORDER="1s 2s 2p 3s 3p 4s 3d 4p 5s 4d 5p 6s 4f 5d 6p 7s 5f 6d 7p".split(" ");
+const CAP={s:2,p:6,d:10,f:14};
+// Ground states that differ from the simple filling rule
+const EXC={24:{"3d":5,"4s":1},29:{"3d":10,"4s":1},41:{"4d":4,"5s":1},42:{"4d":5,"5s":1},44:{"4d":7,"5s":1},45:{"4d":8,"5s":1},46:{"4d":10,"5s":0},47:{"4d":10,"5s":1},57:{"4f":0,"5d":1},58:{"4f":1,"5d":1},64:{"4f":7,"5d":1},78:{"5d":9,"6s":1},79:{"5d":10,"6s":1},89:{"5f":0,"6d":1},90:{"5f":0,"6d":2},91:{"5f":2,"6d":1},92:{"5f":3,"6d":1},93:{"5f":4,"6d":1},96:{"5f":7,"6d":1},103:{"6d":0,"7p":1}};
+function config(z){
+  const c={};let left=z;
+  for(const o of ORDER){if(!left)break;const n=Math.min(left,CAP[o[1]]);c[o]=n;left-=n;}
+  Object.assign(c,EXC[z]||{});
+  for(const k in c)if(!c[k])delete c[k];
+  return c;
+}
+const L="spdf";
+const sortSubs=c=>Object.keys(c).sort((a,b)=>a[0]-b[0]||L.indexOf(a[1])-L.indexOf(b[1]));
+const fmt=(c,keys=sortSubs(c))=>keys.map(k=>`${k}<sup>${c[k]}</sup>`).join(" ");
+function shells(c){const s=[];for(const k in c){const n=+k[0]-1;s[n]=(s[n]||0)+c[k];}return Array.from(s,v=>v||0);}
+const NOBLE=[2,10,18,36,54,86];
+function core(z){return NOBLE.filter(n=>n<z).pop();}
+function shorthand(z){
+  const c=config(z),n=core(z);if(!n)return fmt(c);
+  const base=config(n),rest={};
+  for(const k in c)if(c[k]!==base[k])rest[k]=c[k];
+  return`[${SYM[n-1]}] ${fmt(rest)}`;
+}
+
+/* ---------- periodic table tab ---------- */
+const $=id=>document.getElementById(id);
+const NS="http://www.w3.org/2000/svg";
+function S(tag,attrs={},parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+function T(parent,text,attrs){const e=S("text",{"text-anchor":"middle","dominant-baseline":"central",fill:"#e8edf7",...attrs},parent);e.textContent=text;return e;}
+
+SYM.forEach((s,i)=>{
+  const z=i+1,[r,c]=position(z),b=document.createElement("button");
+  b.className="el";b.dataset.z=z;b.title=NAMES[i];
+  b.style.cssText=`grid-row:${r};grid-column:${c};background:${CATS[category(z)][1]}`;
+  if(r>=9)b.style.marginTop=r===9?"10px":"0";
+  b.innerHTML=`<small>${z}</small><b>${s}</b>`;
+  b.onclick=()=>show(z);$("table").appendChild(b);
+});
+[[6,3,"57–71"],[7,3,"89–103"]].forEach(([r,c,t])=>{const d=document.createElement("div");d.className="marker";d.textContent=t;d.style.cssText=`grid-row:${r};grid-column:${c}`;$("table").appendChild(d);});
+$("legend").innerHTML=Object.values(CATS).map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join("");
+
+let orbiting=[];
+/* ---------- ion and charge helper ---------- */
+const ionText=(sym,q,sign)=>sym+(q>1?supD(q):"")+sign;
+function groupOf(z){const [r,c]=position(z);return r>=9?null:c;}
+function ionHelper(z){
+  const c=groupOf(z),sh=shells(config(z)),sym=SYM[z-1];
+  const shellText=a=>a.join(",");
+  const same=e=>[2,10,18,36,54,86].includes(e)?`, the same as ${NAMES[e-1].toLowerCase()}`:"";
+  const noble=e=>[2,10,18,36,54,86].includes(e)?NAMES[e-1].toLowerCase():null;
+  let head,body;
+  if(c===null||(c>=3&&c<=12)){
+    head=c===null?"Inner transition metal":"Transition metal";
+    const list=OX[z]||[];
+    body=list.length?`Metals lose electrons to form positive ions. ${sym} commonly forms ${list.map(q=>ionText(sym,q,"⁺")).join(" or ")}. Transition metals can form more than one ion, because they can lose different numbers of electrons.`:`Metals lose electrons to form positive ions. ${sym} can form more than one ion.`;
+    return`<div class="label">Ion and charge</div><div class="ionbox"><b>${head}</b><br>${body}</div>`;
+  }
+  const outer=sh[sh.length-1],group=c<=2?c:c>=13?c-10:null,groupName=c===18?"Group 0":c===1||c===2?"Group "+["","I","II"][c]:"Group "+["III","IV","V","VI","VII"][c-13];
+  const lines=[`<b>${z===1?"Group I (or VII)":groupName}</b> · ${z===2?2:outer} outer electron${(z===2?2:outer)===1?"":"s"}`];
+  if(z===1){
+    lines.push("Hydrogen has 1 electron. It can lose it to form H⁺, gain one to form H⁻, or share it in a covalent bond.");
+  }else if(c===18){
+    lines.push(`The outer shell is full (${shellText(sh)}), so ${sym} is stable. It does not gain, lose or share electrons, and it does not form ions.`);
+  }else if(c===1||c===2||c===13){
+    const n=c===13?3:c,ion=sh.slice(0,-1),e=z-n;
+    lines.push(`${sym} loses <b>${n}</b> electron${n>1?"s":""} from its outer shell. ${ion.length?`The ion has the electron arrangement <b>${shellText(ion)}</b>${same(e)}, which is stable.`:""}`);
+    lines.push(`It now has ${z} protons (+${z}) but only ${e} electrons (−${e}), so the charge is (+${z}) + (−${e}) = <b>+${n}</b>. The ion is <b>${ionText(sym,n,"⁺")}</b>.`);
+  }else if(c===14){
+    lines.push(`${sym} has 4 outer electrons. That is too many to lose or gain easily, so it usually <b>shares 4 electrons</b> in covalent bonds.`);
+  }else{
+    const n=18-c,ion=[...sh.slice(0,-1),8],e=z+n;
+    lines.push(`${sym} gains <b>${n}</b> electron${n>1?"s":""} to fill its outer shell. The ion has the electron arrangement <b>${shellText(ion)}</b>${same(e)}, which is stable.`);
+    lines.push(`It now has ${z} protons (+${z}) and ${e} electrons (−${e}), so the charge is (+${z}) + (−${e}) = <b>−${n}</b>. The ion is <b>${ionText(sym,n,"⁻")}</b>.`);
+    lines.push(`${sym} can also share ${n} electron${n>1?"s":""} in covalent bonds.`);
+  }
+  return`<div class="label">Ion and charge</div><div class="ionbox">${lines.join("<br>")}</div>`;
+}
+
+function show(z){
+  document.querySelectorAll(".el").forEach(e=>e.classList.toggle("on",+e.dataset.z===z));
+  const c=config(z),sh=shells(c),svg=$("bohr");svg.innerHTML="";orbiting=[];
+  const step=(205-34)/sh.length;
+  S("circle",{r:26,fill:CATS[category(z)][1]},svg);
+  T(svg,SYM[z-1],{y:-5,fill:"#0b1020","font-size":19,"font-weight":700});
+  T(svg,z+"+",{y:13,fill:"#0b1020","font-size":11});
+  sh.forEach((n,i)=>{
+    const r=34+step*(i+1),outer=i===sh.length-1;
+    S("circle",{r,fill:"none",stroke:outer?"#6ea8ff":"#34425e","stroke-width":1.2},svg);
+    const g=S("g",{},svg);
+    for(let k=0;k<n;k++){const a=2*Math.PI*k/n-Math.PI/2;S("circle",{cx:r*Math.cos(a),cy:r*Math.sin(a),r:4.2,fill:outer?"#ffd166":"#9fc3ff"},g);}
+    orbiting.push({g,speed:(i%2?-1:1)*12/(i+1)});
+  });
+  const outerSubs=sortSubs(c);
+  const boxes=outerSubs.filter(k=>!core(z)||c[k]!==config(core(z))[k]).map(k=>{
+    const n=c[k],m=CAP[k[1]]/2;
+    return`<div class="sub"><div class="boxes">${Array.from({length:m},(_,i)=>`<div class="box">${i<n?"↑":""}${i<n-m?"↓":""}</div>`).join("")}</div>${k}</div>`;
+  }).join("");
+  $("info").innerHTML=`<h2>${NAMES[z-1]} (${SYM[z-1]})</h2>
+  <div style="color:var(--muted)">Atomic number ${z} · ${CATS[category(z)][0]}</div>
+  ${igcse()?`<div class="label">Electron configuration</div><div class="config">${sh.join(",")}</div>`:`<div class="label">Electron configuration</div><div class="config">${fmt(c)}</div>
+  <div class="label">Noble gas shorthand</div><div class="config">${shorthand(z)}</div>`}
+  <div class="label">Electrons per shell</div><div class="chips">${sh.map((n,i)=>`<span class="chip">${igcse()?`Shell ${i+1}`:`${"KLMNOPQ"[i]} (n=${i+1})`}: <b>${n}</b></span>`).join("")}</div>
+  ${ionHelper(z)}
+  ${igcse()?"":`<div class="label">Orbitals beyond the noble gas core</div><div class="orbitals">${boxes}</div>`}
+  ${igcse()?"":z>=104?'<p class="note">Configuration for this superheavy element is a theoretical prediction.</p>':EXC[z]?'<p class="note">This element is an exception to the simple filling order.</p>':""}
+  <p><button class="primary" id="useIt">Show bonding with ${SYM[z-1]}</button></p>`;
+  $("useIt").onclick=()=>{$("selA").value=z;openTab("reaction");refreshOx();run();};
+}
+
+/* ---------- reaction chemistry ---------- */
+const EN={1:2.20,3:.98,4:1.57,5:2.04,6:2.55,7:3.04,8:3.44,9:3.98,11:.93,12:1.31,13:1.61,14:1.90,15:2.19,16:2.58,17:3.16,19:.82,20:1.00,21:1.36,22:1.54,23:1.63,24:1.66,25:1.55,26:1.83,27:1.88,28:1.91,29:1.90,30:1.65,31:1.81,32:2.01,33:2.18,34:2.55,35:2.96,36:3.00,37:.82,38:.95,39:1.22,40:1.33,41:1.6,42:2.16,44:2.2,45:2.28,46:2.20,47:1.93,48:1.69,49:1.78,50:1.96,51:2.05,52:2.1,53:2.66,54:2.60,55:.79,56:.89,57:1.10,74:2.36,78:2.28,79:2.54,80:2.00,81:1.62,82:2.33,83:2.02};
+// Common positive charges (first one is the default)
+const OX={3:[1],11:[1],19:[1],37:[1],55:[1],4:[2],12:[2],20:[2],38:[2],56:[2],13:[3],21:[3],22:[4,3,2],23:[3,2],24:[3,2],25:[2,3],26:[3,2],27:[2,3],28:[2],29:[2,1],30:[2],31:[3],39:[3],40:[4],41:[3],42:[3],44:[3],45:[3],46:[2],47:[1],48:[2],49:[3],50:[2,4],57:[3],74:[4],78:[2,4],79:[3,1],80:[2],81:[1,3],82:[2,4],83:[3]};
+const ANION={1:1,7:3,8:2,9:1,15:3,16:2,17:1,34:2,35:1,52:2,53:1};
+const COVAL=[1,5,6,7,8,9,14,15,16,17,32,33,34,35,51,52,53];
+const VE={1:1,5:3,6:4,14:4,32:4,7:5,15:5,33:5,51:5,8:6,16:6,34:6,52:6,9:7,17:7,35:7,53:7,36:8,54:8};
+const need=z=>z===1?1:z===5?3:8-VE[z];
+const igcse=()=>$("selScope").value==="igcse";
+const PICK=Object.keys(SYM).map(i=>+i+1).filter(z=>OX[z]||COVAL.includes(z)||[2,10,18,36,54].includes(z));
+const ROOT={1:"hydride",5:"boride",6:"carbide",7:"nitride",8:"oxide",9:"fluoride",14:"silicide",15:"phosphide",16:"sulfide",17:"chloride",32:"germanide",33:"arsenide",34:"selenide",35:"bromide",51:"antimonide",52:"telluride",53:"iodide"};
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const subD=n=>n>1?String(n).replace(/\d/g,d=>"₀₁₂₃₄₅₆₇₈₉"[d]):"";
+const supD=q=>(q>1?String(q).replace(/\d/g,d=>"⁰¹²³⁴⁵⁶⁷⁸⁹"[d]):"");
+const roman=["","I","II","III","IV"];
+
+/* a molecule: atoms = list of Z (atom 0 is central), bonds = [i,j,order] */
+function star(center,outer,n,order=1){return{atoms:[center,...Array(n).fill(outer)],bonds:Array.from({length:n},(_,i)=>[0,i+1,order])};}
+function covalent(a,b){
+  if(a===b){
+    const order={1:1,7:3,8:2,9:1,17:1,35:1,53:1}[a];
+    if(!order)return{error:`${NAMES[a-1]} does not normally exist as a simple two-atom molecule. It forms larger structures (such as rings, cages or giant networks), which this animator does not draw.`};
+    return{atoms:[a,a],bonds:[[0,1,order]],formula:SYM[a-1]+"₂",name:NAMES[a-1]+" molecule"};
+  }
+  const key=[a,b].sort((x,y)=>x-y).join("-");
+  const special={
+    "6-8":{...star(6,8,2,2),formula:"CO₂",name:"Carbon dioxide",note:"Carbon and oxygen can also form CO."},
+    "1-5":{...star(5,1,3),formula:"BH₃",name:"Borane",note:"BH₃ is very reactive and normally pairs up as B₂H₆."}
+  }[key];
+  if(special)return special;
+  const bad={"5-7":1,"5-8":1,"8-14":1,"6-7":1,"6-14":1,"7-14":1,"5-6":1,"7-8":1,"8-15":1,"7-16":1};
+  const va=need(a),vb=need(b),g=gcd(va,vb),na=vb/g,nb=va/g;
+  if(bad[key]||(na>1&&nb>1)||(na===1&&nb===1&&va>1)||([a,b].some(z=>z===14||z===32)&&[a,b].some(z=>[8,16,34,52].includes(z))))return{error:`${NAMES[a-1]} and ${NAMES[b-1].toLowerCase()} form several compounds, cages or giant networks that a simple shared-pair picture can't show properly. Try another pair, such as H + O, C + H or C + O.`};
+  let c,o,n;
+  if(na===1&&nb===1){[c,o]=EN[a]<=EN[b]?[a,b]:[b,a];n=1;}
+  else if(na===1){c=a;o=b;n=nb;}else{c=b;o=a;n=na;}
+  const order=n===1?va:need(o);
+  const mol=star(c,o,n,order);
+  // conventional formula order
+  const seq=[5,32,14,6,51,33,15,7,1,52,34,16,53,35,17,8,9];
+  const rank=z=>{const i=seq.indexOf(z);return i<0?0:i;};
+  const parts=[[c,1],[o,n]].sort((x,y)=>rank(x[0])-rank(y[0]));
+  mol.formula=parts.map(([z,k])=>SYM[z-1]+subD(k)).join("");
+  const pre=["","mono","di","tri","tetra"];
+  const common={"H₂O":"Water","NH₃":"Ammonia","CH₄":"Methane","PH₃":"Phosphine","H₂S":"Hydrogen sulfide","SiH₄":"Silane","Cl₂O":"Dichlorine monoxide","Br₂O":"Dibromine monoxide","I₂O":"Diiodine monoxide","ClF":"Chlorine monofluoride","BrF":"Bromine monofluoride","IF":"Iodine monofluoride","BrCl":"Bromine monochloride","ICl":"Iodine monochloride","IBr":"Iodine monobromide","GeH₄":"Germane","AsH₃":"Arsine","SbH₃":"Stibine"}[mol.formula];
+  const [p,q]=parts;
+  mol.name=common||`${NAMES[p[0]-1]} ${(q[1]>1?pre[q[1]]:"")+ROOT[q[0]]}`;
+  if([15,16,33,34,51,52,53,35,17].includes(c)&&[9,17,35,8].includes(o))if(!igcse())mol.note="This pair can also form compounds with more bonds (expanded octet). The animation shows the one that follows the octet rule.";
+  return mol;
+}
+
+/* Pairs with expanded-octet molecules (P, S and Xe). The first entry follows the octet rule where possible. */
+const isExpanded=f=>{const u=f.bonds.reduce((t,x)=>t+x[2],0);return 2*u+2*Math.floor((VE[f.atoms[0]]-u)/2)>8;};
+function expandedForms(a,b){
+  const all=expandedFormsAll(a,b);
+  if(!all||!igcse())return all;
+  const kept=all.filter(f=>!isExpanded(f));
+  return kept.length>1?kept:null;
+}
+function expandedFormsAll(a,b){
+  const key=[a,b].sort((x,y)=>x-y).join("-");
+  const make=(center,outer,n,order,formula,name,note)=>({...star(center,outer,n,order),formula,name,note});
+  const octet=(center,outer,n,formula,name)=>make(center,outer,n,1,formula,name);
+  const rule="The central atom has more than 8 electrons in this Lewis structure (expanded octet).";
+  const fluoride=(n,formula,name,note)=>make(54,9,n,1,formula,name,rule+" "+note);
+  const oxide=(n,formula,name,note)=>make(54,8,n,2,formula,name,rule+" "+note);
+  return{
+    "9-54":[fluoride(2,"XeF₂","Xenon difluoride","It is made directly from xenon and fluorine."),
+      fluoride(4,"XeF₄","Xenon tetrafluoride","It is made directly from xenon and fluorine."),
+      fluoride(6,"XeF₆","Xenon hexafluoride","It is made directly from xenon and fluorine. The shape shown describes the gas; it is only a sketch, because the molecule keeps changing shape.")],
+    "8-54":[oxide(3,"XeO₃","Xenon trioxide","Solid XeO₃ is dangerously explosive."),
+      oxide(4,"XeO₄","Xenon tetroxide","XeO₄ is only stable at low temperature (below about −36 °C) and decomposes explosively above that.")],
+    "9-15":[octet(15,9,3,"PF₃","Phosphorus trifluoride"),make(15,9,5,1,"PF₅","Phosphorus pentafluoride",rule)],
+    "15-17":[octet(15,17,3,"PCl₃","Phosphorus trichloride"),make(15,17,5,1,"PCl₅","Phosphorus pentachloride",rule+" PCl₅ exists as these molecules when it is a gas or molten. Solid PCl₅ consists of [PCl₄]⁺ and [PCl₆]⁻ ions.")],
+    "15-35":[octet(15,35,3,"PBr₃","Phosphorus tribromide"),make(15,35,5,1,"PBr₅","Phosphorus pentabromide",rule+" The molecule shown is a model: solid PBr₅ consists of [PBr₄]⁺ and Br⁻ ions, and in the gas it tends to break up into PBr₃ and Br₂.")],
+    "9-16":[octet(16,9,2,"SF₂","Sulfur difluoride"),make(16,9,4,1,"SF₄","Sulfur tetrafluoride",rule),make(16,9,6,1,"SF₆","Sulfur hexafluoride",rule)],
+    "16-17":[octet(16,17,2,"SCl₂","Sulfur dichloride"),make(16,17,4,1,"SCl₄","Sulfur tetrachloride",rule+" SCl₄ is only known as an unstable solid at low temperature, probably made of [SCl₃]⁺ and Cl⁻ ions. The molecule and shape shown are a model.")],
+    "8-16":[make(16,8,2,2,"SO₂","Sulfur dioxide",rule+" The real bonds are delocalised."),make(16,8,3,2,"SO₃","Sulfur trioxide",rule+" The real bonds are delocalised.")]
+  }[key]||null;
+}
+
+function analyse(a,b,ox,form=0){
+  if(igcse()){
+    const all=expandedFormsAll(a,b),kept=all&&all.filter(f=>!isExpanded(f));
+    if(all&&!kept.length)return{type:"none",title:"Not in the IGCSE content",error:"This compound has an expanded octet, which is not part of the IGCSE course. Choose \u201cEverything\u201d to see it."};
+    if(kept&&kept.length===1)return{type:"covalent",...kept[0]};
+  }
+  if(igcse()&&([a,b].some(z=>[2,10,18,36,54].includes(z))&&![a,b].every(z=>[2,10,18,36,54].includes(z)))&&(a===36||b===36||a===54||b===54))return{type:"none",title:"Not in the IGCSE content",error:"Compounds of noble gases are not part of the IGCSE course. Choose \u201cEverything\u201d to see them."};
+  const forms=expandedForms(a,b);
+  if(forms)return{type:"covalent",...forms[form]||forms[0]};
+  const noble=z=>[2,10,18,36,54].includes(z);
+  if(noble(a)||noble(b)){
+    const [g,o]=noble(a)?[a,b]:[b,a];
+    if(g===36&&o===9)return{type:"covalent",...star(36,9,2),formula:"KrF₂",name:"Krypton difluoride",note:"A rare noble gas compound. It needs special conditions and has an expanded octet."};
+    return{type:"none",title:"No bond in this model",error:`${NAMES[g-1]} is a noble gas with a full outer shell, so it has little tendency to gain, lose or share electrons.${g===54?" Xenon does form some compounds; try it with fluorine or oxygen.":g===36?" Krypton does form a compound; try it with fluorine.":""}`};
+  }
+  const ma=!!OX[a],mb=!!OX[b];
+  if(ma&&mb)return{type:"metallic",a,b};
+  if(ma||mb){
+    const m=ma?a:b,x=ma?b:a;
+    if(!ANION[x])return{type:"none",title:"Not modelled",error:`${NAMES[m-1]} with ${NAMES[x-1].toLowerCase()} gives compounds that are neither simply ionic nor simply covalent. Try a metal with H, N, O, S, P or a halogen.`};
+    const q=OX[m].includes(ox)?ox:OX[m][0],p=ANION[x],g=gcd(q,p),nm=p/g,nx=q/g;
+    const notes=["This shows the idealised electron transfer. It does not guarantee that the compound is stable or forms directly from the elements."];
+    if(q>=4||(m===4&&x!==9&&x!==8)||(m===13&&[17,35,53].includes(x)))notes.unshift("In reality, the bonding in this compound has a lot of covalent character.");
+    const metalName=NAMES[m-1]+(OX[m].length>1?`(${roman[q]})`:"");
+    return{type:"ionic",m,x,q,p,nm,nx,formula:SYM[m-1]+subD(nm)+SYM[x-1]+subD(nx),name:`${metalName} ${ROOT[x]}`,note:notes.join(" ")};
+  }
+  const r=covalent(a,b);
+  return r.error?{type:"none",title:"Too complex to animate",error:r.error}:{type:"covalent",...r};
+}
+
+/* ---------- animation helpers ---------- */
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ease=(t,a,b)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u);};
+const polar=(r,a)=>[r*Math.cos(a),r*Math.sin(a)];
+const TAU=Math.PI*2,CA="#ffd166",CB="#5ee6c5";
+function atomShape(parent,z,R,color,core=20){
+  const g=S("g",{},parent);
+  const halo=S("circle",{r:R,fill:color,"fill-opacity":.06,stroke:color,"stroke-opacity":.6,"stroke-width":1.5},g);
+  S("circle",{r:core,fill:CATS[category(z)][1]},g);
+  T(g,SYM[z-1],{fill:"#0b1020","font-size":18,"font-weight":700});
+  return{g,halo};
+}
+const move=(e,x,y)=>e.setAttribute("transform",`translate(${x},${y})`);
+// dot-and-cross: electrons from the first atom are dots (•), from the second atom crosses (×)
+function dot(parent,color){
+  if(color!==CB)return S("circle",{class:"e",r:6,fill:"#fff",stroke:"#0b101a","stroke-width":1.5},parent);
+  const g=S("g",{class:"e"},parent);
+  for(const [w,c] of [[6.5,"#0b101a"],[3,"#fff"]])S("path",{d:"M-5,-5L5,5M-5,5L5,-5",stroke:c,"stroke-width":w,"stroke-linecap":"round",fill:"none"},g);
+  return g;
+}
+
+function ionicScene(svg,d){
+  const {m,x,q,p,nm,nx}=d,total=nm+nx,R=50;
+  // final ionic arrangement: + and - ions take turns, so neighbours always have opposite charges
+  const STEP=160,fm=[],fx=[];
+  const put=(isMetal,col,row)=>(isMetal?fm:fx).push([450+col*STEP,232+row*STEP]);
+  const moreMetal=nm>nx,few=Math.min(nm,nx),many=Math.max(nm,nx);
+  if(nm===1&&nx===1){put(true,-.5,0);put(false,.5,0);}
+  else if(few===1&&many>=3){
+    // one ion in the middle, the others around it
+    put(!moreMetal,0,0);
+    [[-1,0],[1,0],[0,1],[0,-1]].slice(0,many).forEach(([c,r])=>put(moreMetal,c,r));
+  }else if(total<=5){
+    for(let k=0;k<total;k++)put(k%2===0?moreMetal:!moreMetal,k-(total-1)/2,0);
+  }else{
+    // two rows in a checkerboard pattern
+    let i=0,j=0;
+    for(let r=0;r<2;r++)for(let c=0;c<4;c++){
+      const major=(r+c)%2===0;
+      if(r===1&&c===0&&total===7)continue; // leave the spare place in a corner
+      if(major?i<many:j<few){put(major?moreMetal:!moreMetal,c-1.5,r-.5);major?i++:j++;}
+    }
+  }
+  const row=(n,y)=>Array.from({length:n},(_,i)=>[450+(i-(n-1)/2)*Math.min(210,800/n),y]);
+  const sm=row(nm,135),sx=row(nx,390);
+  const bonds=S("g",{},svg);
+  const metals=sm.map(()=>atomShape(svg,m,R,CA)),nons=sx.map(()=>atomShape(svg,x,R,CB));
+  const full=x===1?2:8,have=x===1?1:VE[x];
+  const slot=k=>x===1?Math.PI*k-Math.PI/2:-Math.PI/2+(Math.floor(k/2))*Math.PI/2+(k%2?.17:-.17);
+  // order in which slots fill: one per side first, then pair up
+  const fill=x===1?[0,1]:[0,2,4,6,1,3,5,7];
+  const own=[];
+  nons.forEach((_,j)=>{for(let k=0;k<have;k++)own.push({j,a:slot(fill[k]),el:dot(svg,CB)});});
+  const moving=[];
+  for(let i=0;i<nm;i++)for(let k=0;k<q;k++){
+    const n=moving.length,j=Math.floor(n/p),s=have+(n%p);
+    moving.push({i,j,a0:Math.PI/2+(k-(q-1)/2)*Math.PI/2,a1:slot(fill[s]),el:dot(svg,CA)});
+  }
+  const charges=[...metals.map(()=>T(svg,"",{"font-size":26,"font-weight":700,fill:CA,stroke:"#0b101a","stroke-width":6,"paint-order":"stroke"})),...nons.map(()=>T(svg,"",{"font-size":26,"font-weight":700,fill:CB,stroke:"#0b101a","stroke-width":6,"paint-order":"stroke"}))];
+  const links=[];
+  const GAP=13; // space between a line end and the shell (also clears the electron dots)
+  // attraction lines run between neighbours, stopping short of both outer shells
+  fm.forEach(a=>fx.forEach(b=>{
+    const len=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/len,uy=(b[1]-a[1])/len;
+    const from=[a[0]+ux*(R+GAP),a[1]+uy*(R+GAP)],to=[b[0]-ux*(R+GAP),b[1]-uy*(R+GAP)];
+    if(Math.abs(len-STEP)>1)return;
+    links.push(S("line",{x1:from[0],y1:from[1],x2:to[0],y2:to[1],stroke:"#fff","stroke-width":3,"stroke-dasharray":"3 5"},bonds));
+  }));
+  const more=S("g",{},bonds);
+  const continueFrom=([x,y],degrees)=>{
+    const a=degrees*Math.PI/180,ux=Math.cos(a),uy=Math.sin(a),from=R+GAP;
+    // two pieces, the outer one fainter, so the line seems to carry on
+    [[from,from+24,.9],[from+30,from+48,.4]].forEach(([r0,r1,o])=>S("line",{x1:x+ux*r0,y1:y+uy*r0,x2:x+ux*r1,y2:y+uy*r1,stroke:"#6ea8ff","stroke-width":4,"stroke-dasharray":"1 8","stroke-linecap":"round",opacity:o},more));
+  };
+  const everyIon=[...fm,...fx];
+  everyIon.forEach(v=>[[1,0,0],[0,1,90],[-1,0,180],[0,-1,-90]].forEach(([dx,dy,degrees])=>{
+    if(!everyIon.some(w=>Math.hypot(w[0]-v[0]-dx*STEP,w[1]-v[1]-dy*STEP)<1))continueFrom(v,degrees);
+  }));
+  const label=T(svg,d.formula,{x:450,y:530,"font-size":30,"font-weight":700});
+  const latticeNote=T(svg,"The real solid is an ionic lattice: huge numbers of ions in a repeating 3D pattern",{x:450,y:564,"font-size":19,fill:"#9fc3ff"});
+  const each=Math.min(.09,.4/moving.length);
+  return{
+    duration:10000,
+    render(t,time){
+      const close=ease(t,.7,.9);
+      const pos=(s,f)=>[lerp(s[0],f[0],close),lerp(s[1],f[1],close)];
+      const pm=sm.map((s,i)=>pos(s,fm[i])),px=sx.map((s,i)=>pos(s,fx[i]));
+      pm.forEach((v,i)=>{move(metals[i].g,...v);});
+      px.forEach((v,i)=>move(nons[i].g,...v));
+      own.forEach(e=>{const [dx,dy]=polar(R,e.a);move(e.el,px[e.j][0]+dx,px[e.j][1]+dy);});
+      moving.forEach((e,n)=>{
+        const start=.18+n*(.42/moving.length),u=ease(t,start,start+Math.max(each,.08));
+        const A=polar(R,e.a0),B=polar(R,e.a1);
+        const x0=pm[e.i][0]+A[0],y0=pm[e.i][1]+A[1],x1=px[e.j][0]+B[0],y1=px[e.j][1]+B[1];
+        move(e.el,lerp(x0,x1,u),lerp(y0,y1,u)-Math.sin(Math.PI*u)*45);
+        e.el.setAttribute("r",6+Math.sin(Math.PI*u)*3);e.u=u;
+      });
+      metals.forEach((a,i)=>{const gone=Math.min(...moving.filter(e=>e.i===i).map(e=>e.u));a.halo.setAttribute("opacity",1-.55*gone);});
+      // each ion's charge changes the moment it loses or gains an electron
+      [...pm,...px].forEach((v,i)=>{
+        const metal=i<nm,count=metal?moving.filter(e=>e.i===i&&e.u>.1).length:moving.filter(e=>e.j===i-nm&&e.u>.98).length;
+        const c=charges[i];c.textContent=count?supD(count)+(metal?"⁺":"⁻"):"";
+        c.setAttribute("x",v[0]+48);c.setAttribute("y",v[1]-42);
+      });
+      links.forEach(l=>l.setAttribute("opacity",ease(t,.9,.96)*.75));
+      label.setAttribute("opacity",ease(t,.9,1));
+      more.setAttribute("opacity",ease(t,.92,1));latticeNote.setAttribute("opacity",ease(t,.92,1));
+    },
+    caption(t){
+      const s=SYM[m-1],y=SYM[x-1];
+      if(t<.18)return`<b>1. Neutral atoms.</b> Each ${s} atom will give up ${q} electron${q>1?"s":""} (shown as dots •). Each ${y} atom has ${have} outer electron${have>1?"s":""} and needs ${p} more to reach ${full}.`;
+      if(t<.62)return`<b>2. Electron transfer.</b> Electrons move from the metal to the nonmetal. The charges change with each electron lost or gained. In total ${nm*q} electron${nm*q>1?"s are":" is"} transferred: ${nm} × ${q} lost = ${nx} × ${p} gained.`;
+      if(t<.72)return`<b>3. Ions are complete.</b> ${s} becomes ${s}${supD(q)}⁺ and ${y} becomes ${y}${supD(p)}⁻.`;
+      return`<b>4. Ionic bond.</b> Opposite charges attract. This drawing shows only the ratio of ions in ${d.formula}. The real solid is not a separate molecule but a <b>lattice</b>: the blue dotted lines show that more ions continue around these. The exact lattice type depends on the compound.`;
+    }
+  };
+}
+
+// Lewis structure, drawn in two styles: each electron pair as 1 line, or as 2 dots
+function lewisStructure(svg,d,angles,loneDirs,centreY){
+  const {atoms,bonds}=d,g=S("g",{},svg),BOND=atoms.length>5?101:96,EDGE=25;
+  S("line",{x1:150,y1:482,x2:750,y2:482,stroke:"#2c3850","stroke-width":2},g);
+  T(g,"Lewis structure",{x:450,y:505,"font-size":19,fill:"#98a5bf"});
+  const at=[[0,0],...angles.map(a=>polar(BOND,a))];
+  const mid=n=>(Math.min(...at.map(v=>v[n]))+Math.max(...at.map(v=>v[n])))/2;
+  const dx=450-mid(0),dy=centreY-mid(1);
+  at.forEach(v=>{v[0]+=dx;v[1]+=dy;});
+  const lines=S("g",{"data-style":"lines"},g),dots=S("g",{"data-style":"dots"},g);
+  const stroke={stroke:"#e8edf7","stroke-width":3.5,"stroke-linecap":"round"};
+  const dotAt=(x,y)=>S("circle",{cx:x,cy:y,r:4,fill:"#e8edf7"},dots);
+  bonds.forEach(([i,j,order])=>{
+    const a=Math.atan2(at[j][1]-at[i][1],at[j][0]-at[i][0]),ux=Math.cos(a),uy=Math.sin(a);
+    const length=Math.hypot(at[j][0]-at[i][0],at[j][1]-at[i][1]),cx=(at[i][0]+at[j][0])/2,cy=(at[i][1]+at[j][1])/2;
+    for(let k=0;k<order;k++){
+      const shift=k-(order-1)/2,side=shift*9;
+      S("line",{x1:at[i][0]+ux*EDGE-uy*side,y1:at[i][1]+uy*EDGE+ux*side,x2:at[i][0]+ux*(length-EDGE)-uy*side,y2:at[i][1]+uy*(length-EDGE)+ux*side,...stroke},lines);
+      // as dots: each shared pair is a ":" across the bond
+      [-6,6].forEach(across=>dotAt(cx+ux*shift*13-uy*across,cy+uy*shift*13+ux*across));
+    }
+  });
+  atoms.forEach((z,i)=>{
+    T(g,SYM[z-1],{x:at[i][0],y:at[i][1],"font-size":34,"font-weight":700});
+    loneDirs[i].forEach(a=>{
+      const x=at[i][0]+Math.cos(a)*29,y=at[i][1]+Math.sin(a)*29,sx=-Math.sin(a),sy=Math.cos(a);
+      S("line",{x1:x-sx*10,y1:y-sy*10,x2:x+sx*10,y2:y+sy*10,...stroke},lines);
+      [-6,6].forEach(side=>dotAt(x+sx*side,y+sy*side));
+    });
+  });
+  return g;
+}
+
+/* ---------- orbital boxes for the expanded octet ---------- */
+const shellNumber=z=>z<=18?3:z<=36?4:5;
+function promotionDiagram(parent,z,singles,lonePairs){
+  const g=S("g",{},parent),n=shellNumber(z),ve=VE[z],W=21,X=676;
+  const fillNormal=()=>{const s=Math.min(2,ve),p=ve-s;return[[s],[0,1,2].map(k=>(p>k?1:0)+(p>k+3?1:0)),[0,0,0,0,0]];};
+  const fillExcited=()=>{
+    // lone pairs stay in the lowest orbitals, then one electron per orbital
+    const boxes=Array(9).fill(0);let k=0;
+    for(let i=0;i<lonePairs;i++)boxes[k++]=2;
+    for(let i=0;i<singles;i++)boxes[k++]=1;
+    return[[boxes[0]],boxes.slice(1,4),boxes.slice(4)];
+  };
+  const row=(y,title,filling)=>{
+    const r=S("g",{},g);
+    T(r,title,{x:X,y:y-34,"text-anchor":"start","font-size":15,fill:"#98a5bf"});
+    let x=X;
+    filling.forEach((orbitals,i)=>{
+      T(r,n+"spd"[i],{x:x+orbitals.length*W/2,y:y+27,"font-size":14,fill:"#98a5bf"});
+      orbitals.forEach(count=>{
+        S("rect",{x,y:y-15,width:W,height:30,fill:"none",stroke:"#98a5bf"},r);
+        T(r,["","↑","↑↓"][count],{x:x+W/2,y,"font-size":count===2?13:17,fill:"#ffd166"});
+        x+=W;
+      });
+      x+=9;
+    });
+    return r;
+  };
+  row(165,`${SYM[z-1]}: normal atom`,fillNormal());
+  const after=row(275,`${SYM[z-1]}: ready to form ${singles} bonds`,fillExcited());
+  return{render(t){g.setAttribute("opacity",ease(t,.13,.18));after.setAttribute("opacity",ease(t,.2,.3));}};
+}
+
+/* ---------- real molecule shapes ---------- */
+// Measured gas-phase bond angles in degrees (rounded), by formula
+const ANGLES={"H₂O":104.5,"H₂S":92.1,"H₂Se":90.6,"H₂Te":90.3,"NH₃":106.7,"PH₃":93.3,"AsH₃":92.1,"SbH₃":91.7,
+  "OF₂":103.1,"Cl₂O":110.9,"SF₂":98,"SCl₂":102.7,"SeCl₂":99.6,"TeCl₂":97,"NF₃":102.4,"NCl₃":107.1,
+  "PF₃":97.8,"PCl₃":100.1,"PBr₃":101,"PI₃":102,"AsF₃":96,"AsCl₃":98.6,"AsBr₃":99.8,"SbCl₃":97.2,"SbBr₃":98.2,"SbI₃":99,"SO₂":119.3,"XeO₃":103};
+// Standard molecular model colours (CPK / Jmol convention); carbon is the traditional dark grey
+const CPK={1:"#ffffff",5:"#ffb5b5",6:"#484848",7:"#3050f8",8:"#ff0d0d",9:"#90e050",14:"#f0c8a0",15:"#ff8000",16:"#ffff30",17:"#1ff01f",32:"#668f8f",33:"#bd80e3",34:"#ffa100",35:"#a62929",36:"#5cb8d1",51:"#9e63b5",52:"#d47a00",53:"#940094",54:"#429eb0"};
+// black or white lettering, whichever is easier to read on that colour
+const inkOn=hex=>{const [r,g,b]=[1,3,5].map(i=>{const c=parseInt(hex.slice(i,i+2),16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b>.18?"#0b1020":"#ffffff";};
+const view3d={yaw:.5,pitch:-.3,spin:true};
+// 3D directions from the central atom (y points down on screen), plus where its lone pairs sit
+function shapeOf(d,lone){
+  const n=d.atoms.length-1,rad=Math.PI/180,dir=(x,y,z)=>[x,y,z];
+  const cone=(count,alpha)=>Array.from({length:count},(_,k)=>{const t=Math.PI/2+TAU*k/count;return dir(Math.sin(alpha)*Math.cos(t),Math.cos(alpha),Math.sin(alpha)*Math.sin(t));});
+  if(n===1)return{name:"Linear",bonds:[[1,0,0]],lone:[],angle:null,diatomic:true};
+  if(n===5&&lone===0){ // two axial bonds (up and down), three equatorial bonds around the middle
+    const eq=[0,1,2].map(k=>{const t=Math.PI/2+TAU*k/3;return[Math.cos(t),0,Math.sin(t)];});
+    return{name:"Trigonal bipyramidal",bonds:[[0,-1,0],[0,1,0],...eq],lone:[],exact:true,angle:120,
+      marks:[{angle:120,pairs:[[2,3],[2,4],[3,4]]},{angle:90,pairs:[[0,2],[0,3],[0,4],[1,2],[1,3],[1,4]]}]};
+  }
+  if(n===6&&lone===0)return{name:"Octahedral",bonds:[[0,-1,0],[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]],lone:[],exact:true,angle:90,
+    marks:[{angle:90,pairs:[0,1].flatMap(i=>[2,3,4,5].map(j=>[i,j])).concat([[2,4],[2,5],[3,4],[3,5]])}]};
+  if(n===4&&lone===2)return{name:"Square planar",bonds:[[1,0,0],[0,0,1],[-1,0,0],[0,0,-1]],lone:[[0,-1,0],[0,1,0]],exact:true,angle:90,
+    marks:[{angle:90,pairs:[[0,1],[1,2],[2,3],[3,0]]}]};
+  if(n===6&&lone===1){ // XeF6: an octahedron pushed out of shape by the lone pair (sketch only, so no angle is given)
+    const unit=v=>{const l=Math.hypot(...v);return v.map(c=>c/l);},away=unit([1,-1,1]);
+    return{name:"Distorted octahedral",angle:null,estimate:true,lone:[away],
+      bonds:[[0,-1,0],[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]].map(v=>v.reduce((t,c,i)=>t+c*away[i],0)>0?unit(v.map((c,i)=>c-.2*away[i])):v)};
+  }
+  if(n===4&&lone===1){ // seesaw: the lone pair takes one equatorial place and pushes the bonds away
+    const estimate=d.formula!=="SF₄",axial=estimate?173:173.1,equatorial=estimate?102:101.6;
+    const half=equatorial*rad/2,tilt=(180-axial)*rad/2;
+    return{name:"Seesaw",estimate,angle:equatorial,lone:[[-1,0,0]],
+      bonds:[[Math.sin(tilt),-Math.cos(tilt),0],[Math.sin(tilt),Math.cos(tilt),0],[Math.cos(half),0,Math.sin(half)],[Math.cos(half),0,-Math.sin(half)]],
+      marks:[{angle:equatorial,pairs:[[2,3]]},{angle:axial,pairs:[[0,1]]}]};
+  }
+  const measured=ANGLES[d.formula];
+  if(n===2){
+    if(lone===0||lone===3)return{name:"Linear",bonds:[[-1,0,0],[1,0,0]],lone:lone?cone(3,Math.PI/2).map(([x,y,z])=>[y,x,z]):[],angle:180,exact:true};
+    const angle=measured||100,h=angle*rad/2;
+    return{name:"Bent",bonds:[[-Math.sin(h),Math.cos(h),0],[Math.sin(h),Math.cos(h),0]],
+      lone:lone===1?[[0,-1,0]]:[[0,-.57,.82],[0,-.57,-.82]],angle,estimate:!measured};
+  }
+  if(n===3){
+    if(lone===0)return{name:"Trigonal planar",bonds:[90,210,330].map(a=>[Math.cos(a*rad),Math.sin(a*rad),0]),lone:[],angle:120,exact:true};
+    const angle=measured||100,alpha=Math.acos(Math.sqrt((Math.cos(angle*rad)+.5)/1.5));
+    return{name:"Trigonal pyramidal",bonds:cone(3,alpha),lone:[[0,-1,0]],angle,estimate:!measured};
+  }
+  return{name:"Tetrahedral",bonds:[[0,-1,0],...cone(3,Math.acos(1/3))],lone:[],angle:109.5,exact:true};
+}
+const shapeText=g=>g.diatomic?"Linear (two atoms always lie on a straight line)":!g.angle?`${g.name} · no single bond angle (sketch)`:`${g.name} · bond angle${g.marks&&g.marks.length>1?"s":""} ${g.estimate?"drawn as about ":g.exact?"":"≈ "}${g.marks?g.marks.map(m=>m.angle+"°").join(" and "):g.angle+"°"}${g.estimate?" (estimate)":""}`;
+
+function shapeLayer(svg,d,lonePairs){
+  const geo=shapeOf(d,lonePairs[0]),root=S("g",{},svg),art=S("g",{},root),{atoms,bonds}=d;
+  const caption=T(root,shapeText(geo),{x:450,y:418,"font-size":21,fill:"#9fc3ff"});
+  const length=atoms.includes(1)&&atoms.length>2?125:135;
+  const points=geo.diatomic?[[-70,0,0],[70,0,0]]:[[0,0,0],...geo.bonds.map(v=>v.map(c=>c*length))];
+  // centre the molecule on the turning axis
+  const middle=(Math.min(...points.map(v=>v[1]))+Math.max(...points.map(v=>v[1])))/2;
+  const shift=v=>[v[0],v[1]-middle,v[2]];
+  const lastPair=[];
+  return{
+    geo,
+    render(alpha){
+      root.setAttribute("opacity",alpha);art.innerHTML="";
+      const cy=Math.cos(view3d.yaw),sy=Math.sin(view3d.yaw),cx=Math.cos(view3d.pitch),sx=Math.sin(view3d.pitch);
+      const project=v=>{const [x,y,z]=shift(v),X=x*cy+z*sy,Z0=-x*sy+z*cy,Y=y*cx-Z0*sx,Z=y*sx+Z0*cx,k=900/(900-Z);return{x:450+X*k,y:238+Y*k,z:Z,k};};
+      const items=[],P=points.map(project);
+      // for each kind of angle, mark the pair of bonds that is seen most openly from this side
+      const marked=[],MARK=["#ff8fab","#5ee6c5"];
+      const kinds=geo.marks||(geo.angle?[{angle:geo.angle,pairs:geo.bonds.flatMap((_,i)=>geo.bonds.map((__,j)=>[i,j]).filter(([x,y])=>x<y))}]:[]);
+      kinds.forEach((kind,m)=>{
+        const options=kind.pairs.map(([i,j])=>{
+          const u=geo.bonds[i],v=geo.bonds[j],cos=u.reduce((t,c,n)=>t+c*v[n],0),full=Math.acos(Math.max(-1,Math.min(1,cos)));
+          // w: at right angles to u, in the plane of the two bonds
+          let w=v.map((c,n)=>c-u[n]*cos);
+          if(Math.hypot(...w)<1e-6)w=[0,1,0];
+          const wl=Math.hypot(...w);w=w.map(c=>c/wl);
+          const arc=(t,r)=>project(u.map((c,n)=>(c*Math.cos(t)+w[n]*Math.sin(t))*r));
+          const O=project([0,0,0]),A=arc(0,100),B=arc(full,100),M=arc(full/2,100);
+          const area=Math.abs((A.x-O.x)*(M.y-O.y)-(A.y-O.y)*(M.x-O.x))+Math.abs((M.x-O.x)*(B.y-O.y)-(M.y-O.y)*(B.x-O.x));
+          // avoid reusing a bond that already carries another marked angle
+          const overlap=marked.some(o=>[o.i,o.j].includes(i)||[o.i,o.j].includes(j));
+          return{i,j,arc,full,angle:kind.angle,color:MARK[m],score:area*(1+Math.max(-.4,M.z/200))*(overlap?.5:1)};
+        });
+        const best=options.reduce((a,b)=>b.score>a.score?b:a),held=options.find(o=>o.i+"-"+o.j===lastPair[m]);
+        const chosen=held&&held.score*1.3>=best.score?held:best; // avoid flickering between pairs
+        lastPair[m]=chosen.i+"-"+chosen.j;marked.push(chosen);
+      });
+      bonds.forEach(([i,j,order])=>{
+        // the stick runs from one atom's surface to the other's, so it never covers an element symbol
+        const d3=points[j].map((c,n)=>c-points[i][n]),dist=Math.hypot(...d3),inset=z=>(z===1?24:36)*.9/dist;
+        const A=project(points[i].map((c,n)=>c+d3[n]*inset(atoms[i]))),B=project(points[j].map((c,n)=>c-d3[n]*inset(atoms[j]))),len=Math.hypot(B.x-A.x,B.y-A.y)||1,nx=-(B.y-A.y)/len,ny=(B.x-A.x)/len;
+        const measured=marked.find(o=>j-1===o.i||j-1===o.j);
+        items.push({z:(A.z+B.z)/2,draw:()=>{for(let k=0;k<order;k++){const o=(k-(order-1)/2)*13;S("line",{x1:A.x+nx*o,y1:A.y+ny*o,x2:B.x+nx*o,y2:B.y+ny*o,stroke:measured?measured.color:"#c5cede","stroke-width":order>1?7:10,"stroke-linecap":"round"},art);}}});
+      });
+      atoms.forEach((z,i)=>{
+        const q=P[i],r=(z===1?24:36)*q.k;
+        items.push({z:q.z,draw:()=>{
+          S("circle",{cx:q.x,cy:q.y,r,fill:CPK[z],stroke:z===6?"#9aa3b5":"#0b101a","stroke-width":z===6?1.5:2},art);
+          T(art,SYM[z-1],{x:q.x,y:q.y,fill:inkOn(CPK[z]),"font-size":(z===1?21:25)*q.k,"font-weight":700});
+        }});
+      });
+      // lone pairs on the central atom, drawn as soft lobes
+      geo.lone.forEach(v=>{
+        const A=project([0,0,0]),B=project(v.map(c=>c*72)),turn=Math.atan2(B.y-A.y,B.x-A.x)*180/Math.PI,len=Math.hypot(B.x-A.x,B.y-A.y);
+        items.push({z:B.z,draw:()=>{
+          S("ellipse",{cx:B.x,cy:B.y,rx:Math.max(20,len*.5)*B.k,ry:20*B.k,transform:`rotate(${turn} ${B.x} ${B.y})`,fill:"#ffd166","fill-opacity":.2,stroke:"#ffd166","stroke-opacity":.6},art);
+          [-7,7].forEach(o=>S("circle",{cx:B.x+o,cy:B.y,r:4*B.k,fill:"#ffd166"},art));
+        }});
+      });
+      items.sort((a,b)=>a.z-b.z).forEach(it=>it.draw());
+      // filled wedges between highlighted bonds, each labelled with all three atoms (vertex in the middle)
+      const labels=[];
+      marked.forEach(({i,j,arc,full,angle,color},m)=>{
+        const outer=72-m*14,inner=42,trace=r=>Array.from({length:25},(_,k)=>{const q=arc(full*k/24,r);return`${q.x},${q.y}`;});
+        S("polygon",{points:[...trace(outer),...trace(inner).reverse()].join(" "),fill:color,"fill-opacity":.35},art);
+        S("polyline",{points:trace(outer).join(" "),fill:"none",stroke:color,"stroke-width":3},art);
+      });
+      marked.forEach(({i,j,arc,full,angle,color})=>{
+        // push the label outward until it covers neither an atom nor another label (it is about 200 × 26 units)
+        const radius=z=>z===1?24:36,clampY=y=>Math.max(76,Math.min(390,y));
+        const covers=c=>P.some((o,k)=>Math.hypot(Math.max(0,Math.abs(o.x-c.x)-102),Math.max(0,Math.abs(o.y-clampY(c.y))-13))<radius(atoms[k])*o.k+3)||geo.lone.some(v=>{const o=project(v.map(n=>n*72));return Math.hypot(Math.max(0,Math.abs(o.x-c.x)-102),Math.max(0,Math.abs(o.y-clampY(c.y))-13))<24*o.k;})||labels.some(l=>Math.abs(l.x-c.x)<205&&Math.abs(l.y-clampY(c.y))<28);
+        let out=108;while(out<330&&covers(arc(full/2,out)))out+=6;
+        const q=arc(full/2,out),name=`${SYM[atoms[i+1]-1]}–${SYM[atoms[0]-1]}–${SYM[atoms[j+1]-1]}`;
+        let y=clampY(q.y);const x=Math.max(105,Math.min(795,q.x));
+        for(let tries=0;tries<12&&labels.some(l=>Math.abs(l.x-x)<205&&Math.abs(l.y-y)<28);tries++)y=y+30>390?76:y+30;
+        labels.push({x,y});
+        T(art,`∠ ${name} = ${angle}°`,{x,y,"font-size":20,"font-weight":700,fill:color,stroke:"#0b101a","stroke-width":6,"paint-order":"stroke"});
+      });
+    }
+  };
+}
+
+// Dot arrangement of a separate atom: four sides, one electron on each before any of them pair up
+const unpairedCount=ve=>ve<=4?ve:8-ve;
+const angleGap=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
+// Choose how to turn the free atom so its unpaired electrons face the bonds, and say where each electron starts
+function placeFreeAtom(ve,electrons){
+  const singles=unpairedCount(ve),paired=4-Math.max(0,4-ve)-singles; // number of sides holding a pair
+  const turn=a=>(a%TAU+TAU)%TAU;
+  let best=null;
+  for(let step=0;step<8;step++)for(let mask=0;mask<16;mask++){
+    const sides=[0,1,2,3].map(k=>step*Math.PI/8+k*Math.PI/2);
+    const single=sides.filter((_,k)=>mask>>k&1),rest=sides.filter((_,k)=>!(mask>>k&1));
+    if(single.length!==singles)continue;
+    // a single H electron, or atoms with fewer than four electrons, leave some sides empty
+    for(let pm=0;pm<1<<rest.length;pm++){
+      const pairSides=rest.filter((_,k)=>pm>>k&1);
+      if(pairSides.length!==paired)continue;
+      const spots=[...single.map(a=>({a,single:true})),...pairSides.flatMap(a=>[{a:a-.13},{a:a+.13}])];
+      // bonding electrons use the unpaired spots first (a pair only splits if there are not enough)
+      const bonding=electrons.filter(e=>e.shared),lone=electrons.filter(e=>!e.shared);
+      const forBonds=spots.slice(0,bonding.length),forLone=spots.slice(bonding.length);
+      let cost=step*1e-3,plan=[];
+      for(const [group,places] of [[bonding,forBonds],[lone,forLone]]){
+        const es=[...group].sort((x,y)=>turn(x.a0)-turn(y.a0)),ps=[...places].sort((x,y)=>turn(x.a)-turn(y.a));
+        let bestShift=0,bestSum=Infinity;
+        for(let sh=0;sh<es.length;sh++){const sum=es.reduce((t,e,i)=>t+angleGap(e.a0,ps[(i+sh)%es.length].a)**2,0);if(sum<bestSum){bestSum=sum;bestShift=sh;}}
+        es.forEach((e,i)=>plan.push([e,ps[(i+bestShift)%es.length].a]));
+        cost+=es.length?bestSum*(group===bonding?3:1):0;
+      }
+      if(!best||cost<best.cost)best={cost,plan};
+    }
+  }
+  best.plan.forEach(([e,a])=>e.free=a);
+}
+
+function covalentScene(svg,d){
+  const {atoms,bonds}=d,n=atoms.length-1;
+  const crowded=n>=4&&atoms[0]!==6&&n+Math.floor((VE[atoms[0]]-bonds.reduce((t,x)=>t+x[2],0))/2)>=5;
+  const rad=(z,i)=>crowded?(i===0?(n===6&&VE[atoms[0]]===8?98:78):52):z===1?44:62;
+  const used=atoms.map(()=>0);bonds.forEach(([i,j,o])=>{used[i]+=o;used[j]+=o;});
+  const lonePairs=atoms.map((z,i)=>Math.floor((VE[z]-used[i])/2));
+  let angles;
+  if(n===1)angles=[0];
+  else if(n===2){const bent=lonePairs[0]>0&&atoms[0]!==54&&atoms[0]!==36;angles=bent?[Math.PI/2-.91,Math.PI/2+.91]:[0,Math.PI];}
+  else if(n===3)angles=[Math.PI/2,Math.PI*7/6,-Math.PI/6];
+  else if(n===4&&!lonePairs[0])angles=[0,Math.PI/2,Math.PI,-Math.PI/2];
+  else if(n===4&&lonePairs[0]===2)angles=[-40,40,140,220].map(v=>v*Math.PI/180); // lone pairs above and below
+  else if(n===6&&lonePairs[0]===1)angles=[1,2,3,4,5,6].map(k=>-Math.PI/2+k*TAU/7); // seven places, the top one for the lone pair
+  else if(n===6)angles=[0,1,2,3,4,5].map(k=>-Math.PI/2+k*Math.PI/3);
+  else{ // five places around the atom; with a lone pair, the top place is left for it
+    angles=[0,1,2,3,4].map(k=>-Math.PI/2+k*TAU/5);if(n===4)angles.shift();
+  }
+  const fin=[[0,0]];
+  angles.forEach((a,k)=>fin.push(polar(rad(atoms[0],0)+rad(atoms[k+1],k+1)-26,a)));
+  const xs=fin.map(v=>v[0]),ys=fin.map(v=>v[1]);
+  const ox=450-(Math.min(...xs)+Math.max(...xs))/2,oy=250-(Math.min(...ys)+Math.max(...ys))/2;
+  fin.forEach(v=>{v[0]+=ox;v[1]+=oy;});
+  // how far apart the free atoms start; closer when the orbital boxes need the right-hand side
+  const widens=used[0]>unpairedCount(VE[atoms[0]]),spread=!widens?[110,65]:n===2&&!lonePairs[0]?[60,65]:crowded&&n===2?[60,50]:(n===2||n===4)&&angles[0]===0?[45,65]:crowded&&n===6&&lonePairs[0]===1?[40,48]:crowded?[70,48]:[80,65];
+  const start=n===1?[[290,250],[610,250]]:[[...fin[0]],...angles.map((a,k)=>[fin[k+1][0]+spread[0]*Math.cos(a),fin[k+1][1]+spread[1]*Math.sin(a)])];
+  const colors=atoms.map((z,i)=>i===0?CA:CB);
+  const flat=S("g",{},svg);
+  const shapes=atoms.map((z,i)=>atomShape(flat,z,rad(z,i),colors[i]));
+  const dirs=atoms.map(()=>[]);
+  bonds.forEach(([i,j])=>{const a=Math.atan2(fin[j][1]-fin[i][1],fin[j][0]-fin[i][0]);dirs[i].push(a);dirs[j].push(a+Math.PI);});
+  const electrons=[];
+  // shared electrons: each atom contributes one per bond order
+  bonds.forEach(([i,j,order])=>{
+    const a=Math.atan2(fin[j][1]-fin[i][1],fin[j][0]-fin[i][0]);
+    const d1=Math.hypot(fin[j][0]-fin[i][0],fin[j][1]-fin[i][1]);
+    const along=(d1+rad(atoms[i],i)-rad(atoms[j],j))/2; // middle of the overlap
+    for(let k=0;k<order;k++){
+      const side=(k-(order-1)/2)*19;
+      [[i,a,-6,k],[j,a+Math.PI,6,k]].forEach(([at,dir,shift])=>{
+        const spread=(k-(order-1)/2)*.34*(at===i?1:-1);
+        electrons.push({at,a0:dir+spread,shared:true,
+          end:[fin[i][0]+Math.cos(a)*(along+shift)-Math.sin(a)*side,fin[i][1]+Math.sin(a)*(along+shift)+Math.cos(a)*side],el:dot(flat,colors[at])});
+      });
+    }
+  });
+  // lone pairs go into the widest gaps between bonds
+  const loneDirs=atoms.map(()=>[]);
+  atoms.forEach((z,i)=>{
+    const taken=[...dirs[i]];
+    const counts=taken.map(()=>0);
+    const sorted=taken.map(a=>(a%TAU+TAU)%TAU).sort((a,b)=>a-b);
+    const gaps=sorted.map((a,k)=>({a,size:((sorted[(k+1)%sorted.length]-a+TAU)%TAU)||TAU,n:0}));
+    for(let k=0;k<lonePairs[i];k++){gaps.sort((p,q)=>q.size/(q.n+1)-p.size/(p.n+1));gaps[0].n++;}
+    gaps.forEach(g=>{for(let k=1;k<=g.n;k++){const a=g.a+g.size*k/(g.n+1);loneDirs[i].push(a);[-.13,.13].forEach(o=>electrons.push({at:i,a0:a+o,el:dot(flat,colors[i])}));}});
+  });
+  atoms.forEach((z,i)=>placeFreeAtom(VE[z],electrons.filter(e=>e.at===i)));
+  const central=atoms[0],expanded=used[0]>unpairedCount(VE[central]);
+  if(expanded){
+    // the "excited" central atom: every bonding electron on its own, lone pairs still paired, all evenly spread
+    const mine=electrons.filter(e=>e.at===0),turn=a=>(a%TAU+TAU)%TAU;
+    const groups=mine.filter(e=>e.shared).map(e=>[e]);
+    const lone=mine.filter(e=>!e.shared);for(let k=0;k<lone.length;k+=2)groups.push([lone[k],lone[k+1]]);
+    const mean=g=>g.reduce((t,e)=>t+e.a0,0)/g.length;
+    groups.sort((x,y)=>turn(mean(x)+.01)-turn(mean(y)+.01));
+    const offset=Math.atan2(...[Math.sin,Math.cos].map(f=>groups.reduce((t,g,k)=>t+f(mean(g)-TAU*k/groups.length),0)));
+    groups.forEach((g,k)=>g.forEach((e,m)=>e.excited=offset+TAU*k/groups.length+(g.length>1?(m?.13:-.13):0)));
+  }
+  const promotion=expanded?promotionDiagram(flat,central,used[0],lonePairs[0]):null;
+  const phase=expanded?{move:[.38,.6],turn:[.42,.6],share:[.6,.8]}:{move:[.18,.55],turn:[.24,.55],share:[.55,.78]};
+  const around=2*(used[0]+lonePairs[0]); // electrons around the central atom in the finished Lewis structure
+  const label=T(svg,d.formula,{x:450,y:450,"font-size":30,"font-weight":700});
+  const lewis=lewisStructure(svg,d,angles,loneDirs,649);
+  const solid=shapeLayer(svg,d,lonePairs);
+  const maxOrder=Math.max(...bonds.map(b=>b[2]));
+  const word=["","single","double","triple"][maxOrder];
+  const pairs=bonds.reduce((s,b)=>s+b[2],0);
+  const shapeCaption=()=>{
+    const g=solid.geo;
+    if(g.diatomic)return` <br><b>Real shape:</b> linear. <i>Drag to rotate.</i>`;
+    const around=atoms.length-1,lone=lonePairs[0];
+    return` <br><b>Real shape: ${g.name.toLowerCase()}.</b> The central ${SYM[atoms[0]-1]} atom has ${around} bonded atoms and ${lone} lone pair${lone===1?"":"s"}${lone?" (yellow lobes)":""}. Electron regions repel each other and spread apart${lone&&g.angle!==180?", and the lone pairs affect the bond angle":""}. ${g.angle?"Each bond angle is measured at the central atom, between the two bonds of the same colour. On a flat screen it can look larger or smaller as you rotate.":"The molecule keeps changing shape, so no single bond angle is given."} <i>Drag to rotate.</i>`;
+  };
+  return{
+    duration:9000,
+    molecule:true,
+    render(t,time){
+      const come=ease(t,...phase.move),share=ease(t,...phase.share);
+      if(promotion)promotion.render(t);
+      const pos=atoms.map((_,i)=>[lerp(start[i][0],fin[i][0],come),lerp(start[i][1],fin[i][1],come)]);
+      pos.forEach((v,i)=>move(shapes[i].g,...v));
+      electrons.forEach(e=>{
+        // turn from the free-atom position to the bonding position while the atoms approach
+        let from=e.free;
+        // the central atom of an expanded octet first rearranges into single electrons
+        if(e.excited!==undefined)from+=Math.atan2(Math.sin(e.excited-e.free),Math.cos(e.excited-e.free))*ease(t,.16,.28);
+        const start0=e.excited!==undefined?e.excited:e.free;
+        const rotate=ease(t,...phase.turn),swing=Math.atan2(Math.sin(e.a0-start0),Math.cos(e.a0-start0));
+        const [dx,dy]=polar(rad(atoms[e.at],e.at),from+swing*rotate);
+        let X=pos[e.at][0]+dx,Y=pos[e.at][1]+dy;
+        if(e.shared){
+          X=lerp(X,e.end[0],share);Y=lerp(Y,e.end[1],share);
+          if(share===1){Y+=Math.sin(time/230+e.end[0])*1.5;}
+          e.el.setAttribute("r",6+(t>.8?Math.sin(time/250)*.8+.8:0));
+        }
+        move(e.el,X,Y);
+      });
+      label.setAttribute("opacity",ease(t,.85,.97));
+      lewis.setAttribute("opacity",ease(t,.82,.95));
+      for(const style of lewis.querySelectorAll("[data-style]"))style.setAttribute("display",style.dataset.style===$("selPairs").value?"inline":"none");
+      // once the bonds have formed, the real shape can replace the flat drawing
+      const real=$("selShape").value==="real"?ease(t,.86,.98):0;
+      flat.setAttribute("opacity",1-real);
+      solid.render(real);
+    },
+    caption(t){
+      const kinds=[...new Set(atoms)];
+      if(t<.18)return`<b>1. Separate atoms.</b> Outer electrons: ${kinds.map(z=>{const u=unpairedCount(VE[z]),n=(VE[z]-u)/2;return`${SYM[z-1]} has ${VE[z]} (${n} pair${n===1?"":"s"}, ${u} unpaired)`;}).join("; ")}. Dots (•) are electrons from ${SYM[atoms[0]-1]}, crosses (×) from ${SYM[atoms[atoms.length>1?1:0]-1]}.`;
+      const C=SYM[central-1],n0=expanded?1:0;
+      if(expanded&&t<.38){const u=unpairedCount(VE[central]);return`<b>2. Pairs split.</b> A free ${C} atom has ${u?`only ${u} unpaired electron${u===1?"":"s"}`:"no unpaired electrons"}, but it needs ${used[0]}. In the school model, paired electrons separate and move into empty ${shellNumber(central)}d orbitals, giving ${used[0]} unpaired electrons. (Modern calculations show that d orbitals actually play only a small part.)`;}
+      if(t<phase.share[0])return`<b>${2+n0}. Atoms approach.</b> Their outer shells begin to overlap.`;
+      if(t<.8)return`<b>${3+n0}. Sharing.</b> Each bond takes electrons from both atoms and places them in the overlap region.`;
+      return`<b>${expanded?5:4}. Covalent bond.</b> ${d.formula} has ${pairs} shared pair${pairs>1?"s":""}${bonds.length>1?` across ${bonds.length} ${word} bonds`:` (a ${word} bond)`}. Shared electrons count toward the outer shell of both atoms.${expanded?` <b>Expanded octet:</b> ${SYM[central-1]} now has ${around} electrons around it, more than 8.`:""} In the Lewis structure below, each ${$("selPairs").value==="lines"?"line":"pair of dots"} is one electron pair, either shared (between atoms) or lone.${$("selShape").value==="real"?shapeCaption():""}`;
+    }
+  };
+}
+
+function metallicScene(svg,d){
+  const alloy=d.a!==d.b,pts=[],els=[];
+  // in an alloy the two kinds of atom have different sizes (here: bigger for lower rows of the table)
+  const sizeOf=z=>!alloy?40:z===d.a?46:Math.max(30,Math.min(58,(position(z)[0]===position(d.a)[0]?32:46+(position(z)[0]-position(d.a)[0])*10)));
+  for(let r=0;r<3;r++)for(let c=0;c<5;c++)pts.push({z:(r+c)%2?d.b:d.a,f:[250+c*100,150+r*110],s:[(c<2.5?150:750)+(c-(c<2.5?.5:3.5))*110,150+r*110]});
+  const atoms=pts.map(p=>atomShape(svg,p.z,sizeOf(p.z),p.z===d.a?CA:CB,alloy?Math.max(17,sizeOf(p.z)*.55):20));
+  const charges=pts.map(()=>T(svg,"+",{"font-size":22,"font-weight":700}));
+  pts.forEach((p,i)=>{const k=OX[p.z][OX[p.z].length-1]>1?2:1;for(let j=0;j<k;j++)els.push({i,j,k,seed:i*2.4+j*3.1,el:dot(svg,"#fff")});});
+  T(svg,alloy?SYM[d.a-1]+" + "+SYM[d.b-1]+" alloy (a mixture of metals)":SYM[d.a-1]+" metal",{x:450,y:452,"font-size":26,"font-weight":700});
+  const force=T(svg,"Force  →",{x:450,y:78,"font-size":24,"font-weight":700,fill:"#ff8fab"});
+  const blocked=T(svg,"Different sizes: the layers jam",{x:450,y:492,"font-size":20,fill:"#ff8fab"});
+  return{
+    duration:11000,
+    render(t,time){
+      const come=ease(t,.12,.4),free=ease(t,.4,.6),push=ease(t,.68,.9);
+      // the top layer is pushed sideways: in a pure metal it slides one whole atom along, in an alloy it jams and springs back
+      const slide=alloy?24*Math.sin(Math.PI*push):100*push;
+      const pos=pts.map((p,i)=>[lerp(p.s[0],p.f[0],come)+(i<5?slide:0),lerp(p.s[1],p.f[1],come)]);
+      pos.forEach((v,i)=>{move(atoms[i].g,...v);atoms[i].halo.setAttribute("opacity",1-free);charges[i].setAttribute("x",v[0]+25);charges[i].setAttribute("y",v[1]-23);charges[i].setAttribute("opacity",free);});
+      els.forEach(e=>{
+        const [dx,dy]=polar(sizeOf(pts[e.i].z),TAU*e.j/e.k+e.seed);
+        const wx=450+255*Math.sin(time/(2100+e.seed*70)+e.seed*1.7),wy=260+160*Math.sin(time/(1500+e.seed*55)+e.seed*2.9);
+        move(e.el,lerp(pos[e.i][0]+dx,wx,free),lerp(pos[e.i][1]+dy,wy,free));
+      });
+      force.setAttribute("opacity",ease(t,.64,.7)*(t<.95?1:1-ease(t,.95,1)));
+      blocked.setAttribute("opacity",alloy?ease(t,.78,.84):0);
+    },
+    caption(t){
+      if(t<.12)return"<b>1. Metal atoms.</b> Metals hold their outer electrons loosely.";
+      if(t<.4)return"<b>2. Atoms pack together</b> into regular layers."+(alloy?" In an alloy the atoms are of different sizes.":"");
+      if(t<.64)return"<b>3. Metallic bond.</b> Outer electrons become delocalised, and the positive ions are held together by their attraction to this shared 'sea' of electrons.";
+      if(alloy)return"<b>4. Why alloys are harder.</b> Atoms of different sizes disturb the regular layers, so the layers cannot slide over each other easily when a force is applied. This makes alloys harder than the pure metals.";
+      return"<b>4. Why metals bend.</b> When a force is applied, the layers of positive ions slide over each other. The sea of electrons still holds the ions together, so the metal changes shape without breaking. This is why metals are malleable and ductile.";
+    }
+  };
+}
+
+/* ---------- reaction tab UI ---------- */
+let scene=null,progress=0,playing=false,last=null,clock=0;
+function fillElementMenus(){
+  const byName=$("selSort").value==="name";
+  const list=PICK.filter(z=>!igcse()||z<=20).sort((a,b)=>byName?NAMES[a-1].localeCompare(NAMES[b-1]):a-b);
+  for(const id of["selA","selB"]){
+    const chosen=$(id).value;
+    // the part used for sorting comes first, so typing in the menu jumps to it
+    $(id).innerHTML=list.map(z=>`<option value="${z}">${byName?`${NAMES[z-1]} (${SYM[z-1]}) · ${z}`:`${z} · ${NAMES[z-1]} (${SYM[z-1]})`}</option>`).join("");
+    if(chosen)$(id).value=chosen;
+  }
+}
+fillElementMenus();
+$("selA").value=11;$("selB").value=17;
+$("selSort").onchange=fillElementMenus; // keeps the current choice and animation
+function metalOf(){const a=+$("selA").value,b=+$("selB").value;return OX[a]&&!OX[b]&&ANION[b]?a:OX[b]&&!OX[a]&&ANION[a]?b:null;}
+function applyScope(){
+  const on=igcse(),shown=document.querySelector(".el.on");
+  if(shown)show(+shown.dataset.z);
+  document.querySelectorAll(".el").forEach(b=>b.classList.toggle("off",on&&+b.dataset.z>20));
+  $("shapeWrap").classList.toggle("hide",on);
+  if(on)$("selShape").value="flat";
+  document.querySelectorAll("#examples button").forEach(b=>b.classList.toggle("hide",on&&["PCl₅","SO₂","XeF₄"].includes(b.textContent)));
+  fillElementMenus();
+  if(on){for(const id of["selA","selB"])if(+$(id).value>20)$(id).value=id==="selA"?11:17;}
+  refreshOx();run();
+}
+$("selScope").onchange=applyScope;
+function refreshForms(){
+  const forms=expandedForms(+$("selA").value,+$("selB").value);
+  $("formWrap").classList.toggle("hide",!forms);
+  $("selForm").innerHTML=(forms||[]).map((f,i)=>`<option value="${i}">${f.formula}${f.bonds.reduce((t,x)=>t+x[2],0)*2+2*Math.floor((VE[f.atoms[0]]-f.bonds.reduce((t,x)=>t+x[2],0))/2)>8?" (expanded octet)":""}</option>`).join("");
+}
+function refreshOx(){
+  refreshForms();
+  const m=metalOf();$("oxWrap").classList.toggle("hide",!m||OX[m].length<2);
+  if(m)$("selOx").innerHTML=OX[m].map(q=>`<option value="${q}">${q}+</option>`).join("");
+}
+function run(){
+  const a=+$("selA").value,b=+$("selB").value;
+  const d=analyse(a,b,metalOf()?+$("selOx").value:0,+$("selForm").value||0),svg=$("stage");svg.innerHTML="";
+  svg.setAttribute("viewBox",d.type==="ionic"?"0 -45 900 630":d.type==="covalent"?"0 20 900 765":"0 0 900 520");
+  svg.style.maxHeight=d.type==="covalent"?"82vh":"";
+  const en=EN[a]&&EN[b]?`Electronegativity: ${SYM[a-1]} ${EN[a].toFixed(2)}, ${SYM[b-1]} ${EN[b].toFixed(2)} (difference ${Math.abs(EN[a]-EN[b]).toFixed(2)})`:"";
+  let title,sub=en,note=d.note||"";
+  if(d.type==="ionic"){title=`${d.formula} · ${d.name}`;sub="Ionic bond (metal + nonmetal). "+en;scene=ionicScene(svg,d);}
+  else if(d.type==="covalent"){
+    title=`${d.formula} · ${d.name}`;
+    const diff=Math.abs((EN[a]||0)-(EN[b]||0));
+    sub=`Covalent bond, ${a===b||diff<.4?"essentially nonpolar":"polar"} bonds. ${en}`;scene=covalentScene(svg,d);
+  }else if(d.type==="metallic"){title="Metallic bonding";sub="Two metals do not form an ionic or covalent compound in the usual sense. "+en;note="Simplified picture. Whether two metals really mix into an alloy depends on the pair and the conditions.";scene=metallicScene(svg,d);}
+  else{title=d.title;sub=en;scene=null;
+    [a,b].forEach((z,i)=>{const g=atomShape(svg,z,62,i?CB:CA).g;move(g,i?600:300,260);});
+    T(svg,"✕",{x:450,y:260,"font-size":48,fill:"#98a5bf"});}
+  document.querySelectorAll(".covalentOnly").forEach(e=>e.classList.toggle("hide",d.type!=="covalent"||(e.id==="shapeWrap"&&igcse())));
+  Object.assign(view3d,{yaw:.5,pitch:-.3,spin:!matchMedia("(prefers-reduced-motion: reduce)").matches});drag=null;
+  updateDragCursor();
+  $("rTitle").textContent=title;$("rSub").textContent=sub;$("rNote").textContent=note;
+  $("player").classList.toggle("hide",!scene);
+  progress=0;playing=false;$("play").textContent="Play";
+  if(!scene)$("caption").textContent=d.error;else draw();
+}
+let drag=null;
+const canTurn=()=>scene&&scene.molecule&&$("selShape").value==="real"&&progress>.9;
+function updateDragCursor(){const on=scene&&scene.molecule&&$("selShape").value==="real";$("stage").style.cursor=on?"grab":"";$("stage").style.touchAction=on?"pinch-zoom pan-y":"";}
+$("stage").addEventListener("pointerdown",e=>{if(!canTurn())return;drag=[e.clientX,e.clientY];view3d.spin=false;$("stage").setPointerCapture(e.pointerId);});
+$("stage").addEventListener("pointermove",e=>{if(!drag)return;view3d.yaw+=(e.clientX-drag[0])*.01;view3d.pitch=Math.max(-1.4,Math.min(1.4,view3d.pitch-(e.clientY-drag[1])*.01));drag=[e.clientX,e.clientY];draw();});
+for(const type of["pointerup","pointercancel"])$("stage").addEventListener(type,()=>drag=null);
+$("selPairs").onchange=()=>{if(scene)draw();};
+$("selShape").onchange=()=>{
+  updateDragCursor();
+  if(!scene)return;
+  // jump to the finished molecule so the change is visible straight away
+  if($("selShape").value==="real"){progress=1;playing=false;$("play").textContent="Replay";}
+  draw();
+};
+let lastCaption="";
+function draw(){
+  scene.render(progress,clock);$("seek").value=progress*1000;
+  const c=scene.caption(progress);if(c!==lastCaption||$("caption").innerHTML==="")$("caption").innerHTML=lastCaption=c;
+}
+function frame(now){
+  const dt=last===null?0:Math.min(60,now-last);last=now;
+  if(!$("reaction").classList.contains("hide")&&scene){
+    const sp=+$("speed").value;clock+=dt;if(view3d.spin)view3d.yaw+=dt*.0005;
+    if(playing){progress=Math.min(1,progress+dt*sp/scene.duration);if(progress===1){playing=false;$("play").textContent="Replay";}}
+    lastCaption="";draw();
+  }
+  if(!$("elements").classList.contains("hide")&&!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    orbiting.forEach(o=>o.g.setAttribute("transform",`rotate(${(now/1000*o.speed)%360})`));
+  requestAnimationFrame(frame);
+}
+$("play").onclick=()=>{if(!scene)return;if(progress>=1){progress=0;playing=true;}else playing=!playing;$("play").textContent=playing?"Pause":"Play";};
+$("seek").oninput=e=>{progress=e.target.value/1000;playing=false;$("play").textContent=progress>=1?"Replay":"Play";if(scene)draw();};
+$("selA").onchange=$("selB").onchange=()=>{refreshOx();run();};
+$("selOx").onchange=run;$("selForm").onchange=run;$("react").onclick=run;
+[["NaCl",11,17],["MgO",12,8],["CaF₂",20,9],["Al₂O₃",13,8],["H₂",1,1],["O₂",8,8],["N₂",7,7],["H₂O",1,8],["NH₃",7,1],["CH₄",6,1],["CO₂",6,8],["PCl₅",15,17,1],["SO₂",16,8,0],["XeF₄",54,9,1]].forEach(([n,a,b,form])=>{
+  const e=document.createElement("button");e.textContent=n;
+  e.onclick=()=>{$("selA").value=a;$("selB").value=b;refreshOx();if(form)$("selForm").value=form;run();};$("examples").appendChild(e);
+});
+function openTab(name){
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.tab===name));
+  for(const id of["elements","reaction","practice"])$(id).classList.toggle("hide",id!==name);
+  window.scrollTo(0,0);
+}
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{openTab(t.dataset.tab);if(t.dataset.tab==="reaction")run();if(t.dataset.tab==="practice"&&!question)nextQuestion();});
+/* ---------- practice ---------- */
+let question=null,scoreRight=0,scoreTotal=0,lastKey="";
+const IONIC_METALS=[3,11,12,13,19,20],IONIC_NONMETALS=[7,8,9,16,17];
+const COVALENT_PAIRS=[[1,1],[8,8],[7,7],[17,17],[9,9],[1,17],[1,9],[1,8],[1,7],[1,6],[6,17],[1,16]];
+const pick=list=>list[Math.floor(Math.random()*list.length)];
+const subToDigits=t=>t.replace(/[₀-₉]/g,c=>"₀₁₂₃₄₅₆₇₈₉".indexOf(c));
+function parseFormula(t){const m={};let ok=true;const rest=subToDigits(t).replace(/\s+/g,"").replace(/([A-Z][a-z]?)(\d*)/g,(_,e,n)=>{m[e]=(m[e]||0)+(+n||1);return"";});return rest?null:m;}
+const sameFormula=(x,y)=>x&&y&&Object.keys(x).length===Object.keys(y).length&&Object.keys(x).every(k=>x[k]===y[k]);
+const nameOf=z=>`${NAMES[z-1].toLowerCase()} (${SYM[z-1]})`;
+function makeQuestion(kind){
+  if(kind==="mixed")kind=pick(["config","compound","type","ion"]);
+  if(kind==="config"){
+    const z=pick(Array.from({length:20},(_,i)=>i+1)),sh=shells(config(z));
+    return{kind,key:"c"+z,text:`Write the electronic configuration of ${nameOf(z)}.`,hint:"Give the number of electrons in each shell, separated by commas, for example 2,8,1.",
+      check:v=>{const n=(v.match(/\d+/g)||[]).map(Number);return n.length===sh.length&&n.every((x,i)=>x===sh[i]);},
+      answer:sh.join(","),why:`${SYM[z-1]} has ${z} electrons. The first shell holds up to 2, the second up to 8 and the third up to 8 (for the first 20 elements), so they fill as ${sh.join(",")}.`,z};
+  }
+  if(kind==="ion"){
+    const z=pick([...IONIC_METALS,...IONIC_NONMETALS]),metal=!!OX[z],n=metal?OX[z][0]:ANION[z],sign=metal?"⁺":"⁻",other=metal?"⁻":"⁺";
+    const right=ionText(SYM[z-1],n,sign),opts=new Set([right,ionText(SYM[z-1],n,other)]);
+    for(const q of [1,2,3,n+1,n-1])if(q>0&&opts.size<4)opts.add(ionText(SYM[z-1],q,sign));
+    const sh=shells(config(z));
+    return{kind,key:"i"+z,text:`What ion does ${nameOf(z)} form?`,hint:"Choose the correct ion and charge.",choices:[...opts].sort(()=>Math.random()-.5),answer:right,
+      check:v=>v===right,
+      why:metal?`${SYM[z-1]} has ${sh[sh.length-1]} outer electron${sh[sh.length-1]>1?"s":""}. It loses ${n} to reach a full outer shell, so it has ${n} more protons than electrons and a charge of ${n}+.`:`${SYM[z-1]} has ${sh[sh.length-1]} outer electrons. It gains ${n} to reach a full outer shell, so it has ${n} more electrons than protons and a charge of ${n}−.`,z};
+  }
+  const bond=pick(kind==="type"?["ionic","ionic","covalent","covalent","metallic"]:["ionic","covalent"]);
+  let a,b;
+  if(bond==="ionic"){a=pick(IONIC_METALS);b=pick(IONIC_NONMETALS);}
+  else if(bond==="covalent")[a,b]=pick(COVALENT_PAIRS);
+  else{a=pick([3,11,12,13,19,20]);b=pick([a,a,pick([11,12,13,19,20])]);}
+  const d=analyse(a,b,0);
+  if(kind==="type"){
+    return{kind,key:`t${a}-${b}`,a,b,text:bond==="metallic"?(a===b?`What type of bonding holds the atoms in ${NAMES[a-1].toLowerCase()} metal together?`:`What type of bonding is found in a mixture of ${NAMES[a-1].toLowerCase()} and ${NAMES[b-1].toLowerCase()}?`):`What type of bonding is in the compound formed by ${nameOf(a)} and ${nameOf(b)}?`,
+      hint:"Choose one.",choices:["Ionic","Covalent","Metallic"],answer:bond[0].toUpperCase()+bond.slice(1),check:v=>v.toLowerCase()===bond,
+      why:bond==="ionic"?"A metal and a nonmetal: the metal transfers electrons to the nonmetal, forming oppositely charged ions.":bond==="covalent"?"Two nonmetals share pairs of electrons.":"Metal atoms release their outer electrons into a shared sea that holds the positive ions together.",watch:true};
+  }
+  // compound formula
+  const text=a===b?`What molecule is formed when two ${NAMES[a-1].toLowerCase()} (${SYM[a-1]}) atoms bond?`:`What compound do ${nameOf(a)} and ${nameOf(b)} form?`;
+  const why=d.type==="ionic"?`${SYM[a-1]} loses ${d.q} electron${d.q>1?"s":""} to form ${ionText(SYM[a-1],d.q,"⁺")}. ${SYM[b-1]} gains ${d.p} to form ${ionText(SYM[b-1],d.p,"⁻")}. The charges must balance, so the ratio is ${d.nm} ${SYM[a-1]} : ${d.nx} ${SYM[b-1]}.`
+    :`The atoms share electrons until each has a full outer shell. ${d.formula} has ${d.bonds.reduce((t,x)=>t+x[2],0)} shared pair${d.bonds.reduce((t,x)=>t+x[2],0)>1?"s":""}.`;
+  return{kind,key:`f${a}-${b}`,a,b,text,hint:"Type the formula, for example NaCl or H2O. You can use normal numbers instead of subscripts.",check:v=>sameFormula(parseFormula(v),parseFormula(d.formula)),
+    near:v=>{const x=parseFormula(v),y=parseFormula(d.formula);return !!x&&sameFormula(Object.fromEntries(Object.entries(x).map(([k,n])=>[k[0].toUpperCase()+k.slice(1).toLowerCase(),n])),y);},
+    answer:d.formula,why,watch:true};
+}
+function nextQuestion(){
+  let q,tries=0;
+  do{q=makeQuestion($("qType").value);tries++;}while(q.key===lastKey&&tries<12);
+  lastKey=q.key;question=q;q.done=false;
+  $("qText").textContent=q.text;$("qHint").textContent=q.hint;
+  const choice=!!q.choices;
+  $("qAnswer").classList.toggle("hide",choice);$("qChoices").classList.toggle("hide",!choice);
+  $("qChoices").innerHTML="";
+  if(choice)q.choices.forEach(c=>{const b=document.createElement("button");b.textContent=c;b.onclick=()=>answer(c,b);$("qChoices").appendChild(b);});
+  $("qInput").value="";$("qFeedback").classList.add("hide");
+  for(const id of["qWatch","qTable","qNext"])$(id).classList.add("hide");
+  $("qSkip").classList.remove("hide");$("qCheck").disabled=false;
+  if(!choice)$("qInput").focus({preventScroll:true});
+  updateScore();
+}
+function updateScore(){$("qScore").textContent=scoreTotal?`Score: ${scoreRight} / ${scoreTotal}`:"";$("qReset").classList.toggle("hide",!scoreTotal);}
+function answer(value,button){
+  const q=question;if(!q||q.done)return;
+  if(!q.choices&&!value.trim())return;
+  q.done=true;scoreTotal++;
+  const ok=q.check(value.trim());if(ok)scoreRight++;
+  const fb=$("qFeedback");fb.className="feedback "+(ok?"good":"bad");
+  const close=!ok&&q.near&&q.near(value);
+  fb.innerHTML=(ok?"<b>Correct!</b> ":close?"<b>Nearly.</b> Check your capital letters: element symbols start with a capital and any second letter is small. ":"<b>Not quite.</b> ")+`The answer is <b>${q.answer}</b>.<br>${q.why}`;
+  if(q.choices)[...$("qChoices").children].forEach(b=>{b.disabled=true;if(q.check(b.textContent))b.classList.add("primary");else if(b===button)b.style.borderColor="#ff8fab";});
+  $("qCheck").disabled=true;
+  $("qWatch").classList.toggle("hide",!q.watch);$("qTable").classList.toggle("hide",!q.z);
+  $("qNext").classList.remove("hide");$("qSkip").classList.add("hide");
+  updateScore();
+}
+$("qCheck").onclick=()=>answer($("qInput").value);
+$("qInput").onkeydown=e=>{if(e.key==="Enter")(question&&question.done?nextQuestion():answer($("qInput").value));};
+$("qReset").onclick=()=>{scoreRight=scoreTotal=0;lastKey="";nextQuestion();};
+$("qNext").onclick=nextQuestion;$("qType").onchange=nextQuestion;
+$("qSkip").onclick=()=>{if(question&&!question.done){question.done=true;scoreTotal++;updateScore();}nextQuestion();};
+$("qTable").onclick=()=>{openTab("elements");show(question.z);};
+$("qWatch").onclick=()=>{
+  const q=question;$("selA").value=q.a;$("selB").value=q.b;refreshOx();openTab("reaction");run();
+  if(scene){progress=0;playing=true;last=null;$("play").textContent="Pause";}
+};
+show(11);refreshOx();run();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
